@@ -31,11 +31,13 @@ class Teaching(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # 教えの名前(例:無常)
     name = db.Column(db.String(30), nullable=False)
+    # 名前の読みがな(例:むじょう)。なくてもよい
+    reading = db.Column(db.String(40), nullable=False, default="")
     # 自分のことばで書いた教え
     message = db.Column(db.String(200), nullable=False)
     # 合う気持ちのグループ(例:不安)
     mood_group = db.Column(db.String(10), nullable=False)
-    # 区分(初期仏教 / 大乗仏教)
+    # 区分(初期仏教 / 大乗仏教 / 密教)
     kind = db.Column(db.String(10), nullable=False)
     # 出典(なくてもよい)
     source = db.Column(db.String(50), nullable=False, default="")

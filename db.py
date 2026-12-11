@@ -1,7 +1,22 @@
 # データの読み書きをまとめたファイル(JavaのRepositoryと同じ役割)
 from datetime import datetime
 
+from sqlalchemy import inspect, text
+
 from models import db, Entry, Reset, Teaching, Advice
+
+
+# ===== テーブルの準備 =====
+
+def ensure_reading_column():
+    """teachings テーブルに reading(読みがな)の列がなければ、足す。
+    db.create_all() は「テーブルがないときに作る」だけで、あとから列を足してはくれない。
+    そのため、前から使っているデータベースには、ここで列を足す(今あるデータは消えない)。
+    Spring Boot の ddl-auto=update が自動でやってくれていたことを、自分で書いているイメージ"""
+    columns = [column["name"] for column in inspect(db.engine).get_columns("teachings")]
+    if "reading" not in columns:
+        db.session.execute(text("ALTER TABLE teachings ADD COLUMN reading VARCHAR(40) NOT NULL DEFAULT ''"))
+        db.session.commit()
 
 
 # ===== 気持ち・リセット =====
@@ -39,62 +54,6 @@ def get_heart_entries():
     )
 
 
-# ===== 教え =====
-
-def get_all_teachings():
-    """教えを全部、登録した順に返す"""
-    return Teaching.query.order_by(Teaching.id).all()
-
-
-def get_teachings_by_group(mood_group):
-    """指定したグループ(例:不安)の教えだけを返す"""
-    return Teaching.query.filter_by(mood_group=mood_group).all()
-
-
-def add_teaching(name, message, mood_group, kind, source):
-    """教えを1つ保存する"""
-    teaching = Teaching(
-        name=name, message=message, mood_group=mood_group, kind=kind, source=source
-    )
-    db.session.add(teaching)
-    db.session.commit()
-
-
-# ===== 助言 =====
-
-def add_advice(teaching_id, mood_group):
-    """もらった助言を記録して、その記録を返す(画面の移動先の番号に使う)"""
-    advice = Advice(teaching_id=teaching_id, mood_group=mood_group)
-    db.session.add(advice)
-    db.session.commit()
-    return advice
-
-
-def get_advice(advice_id):
-    """番号から助言の記録を取り出す。なければ「ページが見つかりません(404)」にする"""
-    return db.get_or_404(Advice, advice_id)
-
-
-# ===== きろく(段階④-1で追加) =====
-
-def get_all_entries():
-    """気持ちを全部、古い順に返す"""
-    return Entry.query.order_by(Entry.created_at).all()
-
-
-def get_all_resets():
-    """リセットの記録を全部、古い順に返す"""
-    return Reset.query.order_by(Reset.reset_at).all()
-
-
-def get_all_advices():
-    """もらった助言を全部、古い順に返す"""
-    return Advice.query.order_by(Advice.created_at).all()
-
-
-
-# ===== 編集・削除(段階④-2で追加) =====
-
 def get_entry(entry_id):
     """番号から気持ちを1つ取り出す。なければ404"""
     return db.get_or_404(Entry, entry_id)
@@ -115,14 +74,46 @@ def delete_entry(entry):
     db.session.commit()
 
 
+# ===== 教え =====
+
+def get_all_teachings():
+    """教えを全部、登録した順に返す"""
+    return Teaching.query.order_by(Teaching.id).all()
+
+
+def get_teachings_by_group(mood_group):
+    """指定したグループ(例:不安)の教えだけを返す"""
+    return Teaching.query.filter_by(mood_group=mood_group).all()
+
+
+def get_teaching_names(exclude_id=None):
+    """教えの名前の集まりを返す(同じ名前を二重に登録しないチェックに使う)。
+    exclude_id:編集中の教え。自分自身の名前は「かぶり」に数えないため"""
+    return {t.name for t in Teaching.query.all() if t.id != exclude_id}
+
+
 def get_teaching(teaching_id):
     """番号から教えを1つ取り出す。なければ404"""
     return db.get_or_404(Teaching, teaching_id)
 
 
+def add_teaching(form):
+    """教えを1つ保存する(form は入力された値の辞書)"""
+    db.session.add(Teaching(
+        name=form["name"],
+        reading=form["reading"],
+        message=form["message"],
+        mood_group=form["mood_group"],
+        kind=form["kind"],
+        source=form["source"],
+    ))
+    db.session.commit()
+
+
 def update_teaching(teaching, form):
     """教えを書きかえる(form は入力された値の辞書)"""
     teaching.name = form["name"]
+    teaching.reading = form["reading"]
     teaching.message = form["message"]
     teaching.mood_group = form["mood_group"]
     teaching.kind = form["kind"]
@@ -134,3 +125,35 @@ def delete_teaching(teaching):
     """教えを削除する"""
     db.session.delete(teaching)
     db.session.commit()
+
+
+# ===== 助言 =====
+
+def add_advice(teaching_id, mood_group):
+    """もらった助言を記録して、その記録を返す(画面の移動先の番号に使う)"""
+    advice = Advice(teaching_id=teaching_id, mood_group=mood_group)
+    db.session.add(advice)
+    db.session.commit()
+    return advice
+
+
+def get_advice(advice_id):
+    """番号から助言の記録を取り出す。なければ「ページが見つかりません(404)」にする"""
+    return db.get_or_404(Advice, advice_id)
+
+
+# ===== きろく =====
+
+def get_all_entries():
+    """気持ちを全部、古い順に返す"""
+    return Entry.query.order_by(Entry.created_at).all()
+
+
+def get_all_resets():
+    """リセットの記録を全部、古い順に返す"""
+    return Reset.query.order_by(Reset.reset_at).all()
+
+
+def get_all_advices():
+    """もらった助言を全部、古い順に返す"""
+    return Advice.query.order_by(Advice.created_at).all()

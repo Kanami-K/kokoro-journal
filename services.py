@@ -6,18 +6,37 @@ from collections import Counter
 
 from moods import find_group, find_group_by_name, KINDS
 
+WEEKDAYS = "月火水木金土日"
+
+
+# ===== こころのなか =====
+
+def heart_size_class(count):
+    """泡の数に合わせて、こころのなかのクラス名を返す。
+    泡が多いときは小さくして、はみ出して見えなくならないようにする"""
+    if count > 14:
+        return "heart-crowded"   # とても多い:いちばん小さく
+    if count > 8:
+        return "heart-many"      # 多い:少し小さく
+    return ""                    # ふつう
+
+
+# ===== 助言 =====
 
 def choose_group(moods):
     """こころのなかの気持ちのリスト(古い順)から、いちばん多いグループの名前を返す。
     同じ数のグループがあれば、いちばん新しい気持ちのグループにする。
     気持ちが1つもなければ None を返す。"""
-    if not moods:
+    # 気持ち → グループの名前 に変える。一覧にない気持ちは数えない(エラーにしない)
+    group_names = []
+    for mood in moods:
+        group = find_group(mood)
+        if group is not None:
+            group_names.append(group["name"])
+
+    if not group_names:
         return None
 
-    # 気持ち → グループの名前 に変える(例:["そわそわ", "焦り"] → ["不安", "混乱"])
-    group_names = [find_group(mood)["name"] for mood in moods]
-
-    # グループごとに数える(例:{"不安": 2, "混乱": 1})
     counts = Counter(group_names)
     max_count = max(counts.values())
 
@@ -27,25 +46,45 @@ def choose_group(moods):
             return name
 
 
-def pick_teaching(group_teachings, all_teachings, chooser=random.choice):
+def pick_teaching(group_teachings, all_teachings, chooser=random.choice, exclude_id=None):
     """教えを1つ選んで返す。
     - そのグループの教えがあれば、その中からランダムに1つ
     - なければ、全部の教えの中からランダムに1つ
     - 教えが1つもなければ None
+    - exclude_id があれば、その教えはなるべく選ばない(「ほかの教えも見る」で同じものが出ないように)。
+      ただし、候補がその教えしかないときは、それを選ぶ
     chooser はテストのときに「いつも最初を選ぶ」関数に差しかえるためのもの"""
-    if group_teachings:
-        return chooser(group_teachings)
-    if all_teachings:
-        return chooser(all_teachings)
+    candidates = group_teachings if group_teachings else all_teachings
+    if not candidates:
+        return None
+
+    others = [t for t in candidates if t.id != exclude_id]
+    return chooser(others if others else candidates)
+
+
+# ===== 入力チェック =====
+
+def validate_entry(mood, note):
+    """気持ちの入力チェック。「置くとき」と「編集するとき」の両方で使う。
+    問題があればメッセージを、なければ None を返す"""
+    if find_group(mood) is None:
+        return "気持ちをひとつ選んでください。"
+    if len(note) > 200:
+        return "ひとことは200文字までにしてください。"
     return None
 
 
-def validate_teaching(form):
-    """教えの入力チェック。問題があればメッセージを、なければ None を返す"""
+def validate_teaching(form, other_names=()):
+    """教えの入力チェック。問題があればメッセージを、なければ None を返す。
+    other_names:ほかの教えの名前(同じ名前を二重に登録しないため)"""
     if not form["name"]:
         return "教えの名前を入力してください。"
     if len(form["name"]) > 30:
         return "教えの名前は30文字までにしてください。"
+    if form["name"] in other_names:
+        return f"「{form['name']}」という名前の教えは、もうあります。"
+    if len(form["reading"]) > 40:
+        return "読みがなは40文字までにしてください。"
     if not form["message"]:
         return "ことばを入力してください。"
     if len(form["message"]) > 200:
@@ -59,21 +98,26 @@ def validate_teaching(form):
     return None
 
 
-
-# ===== きろく(段階④-1で追加) =====
-
-WEEKDAYS = "月火水木金土日"
-
+# ===== きろく =====
 
 def format_date_jp(d):
     """日付を「12月11日(金)」のような文字にする"""
     return f"{d.month}月{d.day}日({WEEKDAYS[d.weekday()]})"
 
 
+def format_time_range(start, end):
+    """時刻を「13:48〜13:52」のような文字にする。同じ分なら「13:56」だけにする"""
+    start_text = start.strftime("%H:%M")
+    end_text = end.strftime("%H:%M")
+    if start_text == end_text:
+        return start_text
+    return f"{start_text}〜{end_text}"
+
+
 def build_daily_records(entries, resets, advices):
     """気持ち・リセット・助言を、1日ごとにまとめて返す。
     - 新しい日が上(リストの先頭)
-    - 1日の中は arrange_day_items のルールで並べる(最新が上、助言は気持ちの下)
+    - 1日の中は arrange_day_items のルールで並べる(1回分ずつ、最新が上)
     - 日ごとに、気持ちの数とリセットの回数も数える"""
 
     # 3種類の記録を、同じ形の辞書にそろえて1つのリストに入れる
@@ -91,12 +135,13 @@ def build_daily_records(entries, resets, advices):
     for reset in resets:
         items.append({"kind": "reset", "at": reset.reset_at})
     for advice in advices:
-        teaching = advice.teaching  # 教えが削除されていると None になる
+        teaching = advice.teaching   # 教えが削除されていると None になる
         items.append({
             "kind": "advice",
             "at": advice.created_at,
             "mood_group": advice.mood_group,
             "teaching_name": teaching.name if teaching else "(削除した教え)",
+            "teaching_reading": teaching.reading if teaching else "",
             "message": teaching.message if teaching else "",
         })
 
@@ -126,23 +171,27 @@ def build_daily_records(entries, resets, advices):
 
 def arrange_day_items(day_items):
     """1日の記録(古い順)を、画面に出す順番に並べかえる。
-    - 気持ちと、そのあとにもらった助言を1つのまとまりにする
-    - 助言のあとに新しい気持ちを置いたら、そこから次のまとまり
+    - 「1回分」= 続けて置いた気持ちと、そのあとにもらった助言。これを1つのまとまり(session)にする
+    - 助言のあとに新しい気持ちを置いたら、そこから次の1回分
     - リセットは、それだけで1つの区切りにする
-    - まとまりは新しい順。まとまりの中は、気持ち(新しい順)の下に助言(新しい順)
-    - 同じ「時:分」に続けて置いた気持ちは、1行(entry_group)にまとめる"""
-    chunks = []
-    current = {"entries": [], "advices": []}
+    - まとまりは新しい順。まとまりの中は、気持ち(新しい順)を1行に並べ、その下に助言(新しい順)"""
+    chunks = []                                  # まとまりのリスト(古い順)
+    current = {"entries": [], "advices": []}     # 今作っているまとまり
 
     for item in day_items:
         if item["kind"] == "entry":
+            # 助言をもらったあとに新しい気持ちが来たら、今のまとまりを閉じて、次のまとまりへ
             if current["advices"]:
                 chunks.append(current)
                 current = {"entries": [], "advices": []}
             current["entries"].append(item)
+
         elif item["kind"] == "advice":
+            # 助言は、今のまとまりに入れる(続けてもらった助言も、同じまとまりに入る)
             current["advices"].append(item)
+
         else:
+            # リセット:今のまとまりを閉じて、リセットだけの区切りを入れる
             if current["entries"] or current["advices"]:
                 chunks.append(current)
             chunks.append({"reset": item})
@@ -151,44 +200,23 @@ def arrange_day_items(day_items):
     if current["entries"] or current["advices"]:
         chunks.append(current)
 
+    # 新しいまとまりから順に、画面に出す形にする
     arranged = []
     for chunk in reversed(chunks):
         if "reset" in chunk:
             arranged.append(chunk["reset"])
         else:
-            # 気持ち(新しい順)を、同じ時刻ごとに1行にまとめてから入れる
-            newest_first = list(reversed(chunk["entries"]))
-            arranged.extend(group_entries_by_minute(newest_first))
-            arranged.extend(reversed(chunk["advices"]))
+            arranged.append(make_session(chunk))
     return arranged
 
 
-def group_entries_by_minute(entries):
-    """並んでいる気持ちのうち、同じ「時:分」のものを1つの行(entry_group)にまとめる。
-    例:11:19 そわそわ / 11:19 こわい / 11:19 不安 → 11:19 [そわそわ, こわい, 不安]"""
-    groups = []
-    for entry in entries:
-        minute = entry["at"].strftime("%H:%M")
-        # 1つ前の行と同じ時刻なら、その行に足す
-        if groups and groups[-1]["minute"] == minute:
-            groups[-1]["entries"].append(entry)
-        else:
-            groups.append({
-                "kind": "entry_group",
-                "at": entry["at"],
-                "minute": minute,
-                "entries": [entry],
-            })
-    return groups
-
-
-# ===== 気持ちの入力チェック(段階④-2で追加) =====
-
-def validate_entry(mood, note):
-    """気持ちの入力チェック。「置くとき」と「編集するとき」の両方で使う。
-    問題があればメッセージを、なければ None を返す"""
-    if find_group(mood) is None:
-        return "気持ちをひとつ選んでください。"
-    if len(note) > 200:
-        return "ひとことは200文字までにしてください。"
-    return None
+def make_session(chunk):
+    """まとまり(気持ちと助言)を、画面に出す「1回分」の形にする"""
+    # 時刻の幅は、気持ちの時刻で決める(気持ちが削除されて助言だけ残ったときは、助言の時刻)
+    timed = chunk["entries"] if chunk["entries"] else chunk["advices"]
+    return {
+        "kind": "session",
+        "time_label": format_time_range(timed[0]["at"], timed[-1]["at"]),
+        "entries": list(reversed(chunk["entries"])),   # 新しい順
+        "advices": list(reversed(chunk["advices"])),   # 新しい順
+    }

@@ -11,7 +11,8 @@ app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///journal.db"
 db.init_app(app)
 
 with app.app_context():
-    db.create_all()
+    db.create_all()               # テーブルがなければ作る
+    repo.ensure_reading_column()  # 前から使っているデータベースに「読みがな」の列を足す
 
 
 # ===== こころのなか =====
@@ -21,6 +22,8 @@ def render_index(error=None):
     bubbles = []
     for entry in repo.get_heart_entries():
         group = find_group(entry.mood)
+        if group is None:
+            continue   # 一覧にない気持ち(あとで一覧から消した気持ちなど)は、泡にしない
         bubbles.append({"id": entry.id, "mood": entry.mood, "note": entry.note, "group_key": group["key"]})
 
     return render_template(
@@ -29,6 +32,7 @@ def render_index(error=None):
         today=services.format_date_jp(datetime.now().date()),
         mood_groups=MOOD_GROUPS,
         bubbles=bubbles,
+        heart_class=services.heart_size_class(len(bubbles)),   # 泡が多いときは小さくする
         error=error,
     )
 
@@ -43,7 +47,6 @@ def add_entry():
     mood = request.form.get("mood", "")
     note = request.form.get("note", "").strip()
 
-    # 入力チェックは services.py にまとめた(編集のときも同じルールを使う)
     error = services.validate_entry(mood, note)
     if error:
         return render_index(error=error)
@@ -54,7 +57,10 @@ def add_entry():
 
 @app.route("/reset", methods=["POST"])
 def reset():
-    repo.add_reset()
+    # こころのなか が空のときは、リセットしても意味がないので記録しない
+    # (きろくに、中身のない「ここでリセット」が増えないように)
+    if repo.get_heart_entries():
+        repo.add_reset()
     return redirect(url_for("index"))
 
 
@@ -69,10 +75,16 @@ def advice():
 
     moods = [entry.mood for entry in entries]
     group_name = services.choose_group(moods)
+    if group_name is None:
+        return render_index(error="まず、今の気持ちを置いてみよう。")
+
+    # 「ほかの教えも見る」から来たときは、今表示している教えの番号が送られてくる
+    exclude_id = request.form.get("exclude_id", type=int)
 
     teaching = services.pick_teaching(
         repo.get_teachings_by_group(group_name),
         repo.get_all_teachings(),
+        exclude_id=exclude_id,
     )
     if teaching is None:
         return render_index(error="教えがまだ登録されていません。「教え」の画面から登録してください。")
@@ -130,7 +142,6 @@ def edit_entry(entry_id):
         repo.update_entry(entry, form["mood"], form["note"])
         return redirect(url_for("records"))
 
-    # 最初は、今の値を入れた状態で表示する
     form = {"mood": entry.mood, "note": entry.note}
     return render_template(
         "entry_edit.html", active="records",
@@ -152,6 +163,7 @@ def delete_entry(entry_id):
 
 EMPTY_TEACHING_FORM = {
     "name": "",
+    "reading": "",
     "message": "",
     "mood_group": MOOD_GROUPS[0]["name"],
     "kind": KINDS[0],
@@ -163,6 +175,7 @@ def read_teaching_form():
     """送られてきた教えのフォームの値を、辞書にまとめる(登録と編集で共通)"""
     return {
         "name": request.form.get("name", "").strip(),
+        "reading": request.form.get("reading", "").strip(),
         "message": request.form.get("message", "").strip(),
         "mood_group": request.form.get("mood_group", ""),
         "kind": request.form.get("kind", ""),
@@ -184,15 +197,23 @@ def render_teachings(form, error=None):
     )
 
 
+def render_teaching_edit(teaching, form, error=None):
+    """教えの編集画面を表示する"""
+    return render_template(
+        "teaching_edit.html", active="teachings",
+        teaching=teaching, form=form, mood_groups=MOOD_GROUPS, kinds=KINDS, error=error,
+    )
+
+
 @app.route("/teachings", methods=["GET", "POST"])
 def teachings():
     """GET:教えの一覧と登録フォーム / POST:教えを登録する"""
     if request.method == "POST":
         form = read_teaching_form()
-        error = services.validate_teaching(form)
+        error = services.validate_teaching(form, repo.get_teaching_names())
         if error:
             return render_teachings(form, error)
-        repo.add_teaching(form["name"], form["message"], form["mood_group"], form["kind"], form["source"])
+        repo.add_teaching(form)
         return redirect(url_for("teachings"))
 
     return render_teachings(dict(EMPTY_TEACHING_FORM))
@@ -205,26 +226,22 @@ def edit_teaching(teaching_id):
 
     if request.method == "POST":
         form = read_teaching_form()
-        error = services.validate_teaching(form)
+        # 自分自身の名前は「かぶり」に数えない
+        error = services.validate_teaching(form, repo.get_teaching_names(exclude_id=teaching.id))
         if error:
-            return render_template(
-                "teaching_edit.html", active="teachings",
-                teaching=teaching, form=form, mood_groups=MOOD_GROUPS, kinds=KINDS, error=error,
-            )
+            return render_teaching_edit(teaching, form, error)
         repo.update_teaching(teaching, form)
         return redirect(url_for("teachings"))
 
     form = {
         "name": teaching.name,
+        "reading": teaching.reading,
         "message": teaching.message,
         "mood_group": teaching.mood_group,
         "kind": teaching.kind,
         "source": teaching.source,
     }
-    return render_template(
-        "teaching_edit.html", active="teachings",
-        teaching=teaching, form=form, mood_groups=MOOD_GROUPS, kinds=KINDS, error=None,
-    )
+    return render_teaching_edit(teaching, form)
 
 
 @app.route("/teachings/<int:teaching_id>/delete", methods=["POST"])

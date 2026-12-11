@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% from "macros.html" import ruby_name %}
+
 <div class="records-page">
     <div class="heart-head">
         <h1 class="page-title">きろく</h1>
@@ -19,11 +21,11 @@
         {# day['items'] と書くのは、day.items だと辞書の items() という機能と区別がつかなくなるため #}
         {% for item in day['items'] %}
 
-            {% if item.kind == 'entry_group' %}
-            {# 同じ時刻の気持ちを1行に並べる #}
-            <div class="record-group">
+            {% if item.kind == 'session' %}
+            {# 1回分:続けて置いた気持ちを1行に並べ、その下に、もらった助言を出す #}
+            <div class="record-session">
                 <div class="record-row">
-                    <span class="record-time">{{ item.minute }}</span>
+                    <span class="record-time">{{ item.time_label }}</span>
                     <div class="record-moods">
                         {% for e in item.entries %}
                         {# 気持ちの丸を押すと、編集の画面へ #}
@@ -32,23 +34,27 @@
                         {% endfor %}
                     </div>
                 </div>
+
                 {# ひとことがある気持ちだけ、行の下に出す(for の後ろの if で、絞りこめる) #}
                 {% for e in item.entries if e.note %}
                 <p class="record-note-line"><span class="record-note-mood">{{ e.mood }}</span>{{ e.note }}</p>
                 {% endfor %}
+
+                {# この1回分でもらった助言 #}
+                {% for a in item.advices %}
+                <div class="record-advice">
+                    <span class="record-advice-label">{{ a.at.strftime('%H:%M') }} の助言(「{{ a.mood_group }}」が多かったとき)</span>
+                    <span>{{ ruby_name(a.teaching_name, a.teaching_reading) }}{% if a.message %} ── {{ a.message }}{% endif %}</span>
+                </div>
+                {% endfor %}
             </div>
 
-            {% elif item.kind == 'reset' %}
+            {% else %}
+            {# リセット #}
             <div class="record-reset">
                 <span class="record-line"></span>
                 ここでリセット({{ item.at.strftime('%H:%M') }})
                 <span class="record-line"></span>
-            </div>
-
-            {% else %}
-            <div class="record-advice">
-                <span class="record-advice-label">{{ item.at.strftime('%H:%M') }} の助言(「{{ item.mood_group }}」が多かったとき)</span>
-                <span>{{ item.teaching_name }}{% if item.message %} ── {{ item.message }}{% endif %}</span>
             </div>
             {% endif %}
 

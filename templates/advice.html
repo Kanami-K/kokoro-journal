@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 
 {% block content %}
+{# 読みがなをふる部品を、macros.html から読み込む #}
+{% from "macros.html" import ruby_name %}
+
 <div class="advice-page">
     {# 助言をもらったときに、いちばん多かった気持ちのグループ #}
     <p class="advice-lead">「{{ advice.mood_group }}」の気持ちが多かったあなたへ</p>
 
     <article class="advice-card">
         <span class="kind-tag">{{ teaching.kind }}</span>
-        <h1 class="advice-name">{{ teaching.name }}</h1>
+        <h1 class="advice-name">{{ ruby_name(teaching.name, teaching.reading) }}</h1>
         <p class="advice-message">{{ teaching.message }}</p>
         {% if teaching.source %}
             <p class="advice-source">出典:{{ teaching.source }}</p>
@@ -15,8 +18,9 @@
     </article>
 
     <div class="heart-buttons">
-        {# もう一度、教えを選び直す #}
+        {# もう一度、教えを選び直す。今の教えの番号を送って、同じ教えがなるべく出ないようにする #}
         <form action="{{ url_for('advice') }}" method="post">
+            <input type="hidden" name="exclude_id" value="{{ teaching.id }}">
             <button type="submit" class="btn-outline">ほかの教えも見る</button>
         </form>
         <a href="{{ url_for('index') }}" class="btn-dark-link">こころのなかに戻る</a>

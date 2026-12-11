@@ -4,7 +4,16 @@
 from datetime import date, datetime
 from types import SimpleNamespace
 
-from services import choose_group, pick_teaching, validate_teaching, format_date_jp, build_daily_records, validate_entry
+from services import (
+    heart_size_class,
+    choose_group,
+    pick_teaching,
+    validate_entry,
+    validate_teaching,
+    format_date_jp,
+    format_time_range,
+    build_daily_records,
+)
 
 
 def first(items):
@@ -12,14 +21,44 @@ def first(items):
     return items[0]
 
 
+def teaching(id, name="無常", reading="むじょう", message="今の不安も、ずっとは続かない。"):
+    """テスト用の教えを作る"""
+    return SimpleNamespace(id=id, name=name, reading=reading, message=message)
+
+
+def entry(id, mood, hour, minute, second=0, note=""):
+    """テスト用の気持ちを作る(12月11日の、指定した時刻)"""
+    return SimpleNamespace(id=id, mood=mood, note=note, created_at=datetime(2026, 12, 11, hour, minute, second))
+
+
+def advice(hour, minute, mood_group="不安", teaching_obj=None):
+    """テスト用の助言を作る"""
+    return SimpleNamespace(created_at=datetime(2026, 12, 11, hour, minute), mood_group=mood_group, teaching=teaching_obj)
+
+
 # 正しい入力の見本(テストごとに一部だけ変えて使う)
 VALID_FORM = {
     "name": "無常",
+    "reading": "むじょう",
     "message": "今の不安も、ずっとは続かない。",
     "mood_group": "不安",
     "kind": "初期仏教",
     "source": "",
 }
+
+
+# ===== こころのなか =====
+
+def test_泡が8個までならふつうの大きさ():
+    assert heart_size_class(8) == ""
+
+
+def test_泡が9個からは少し小さく():
+    assert heart_size_class(9) == "heart-many"
+
+
+def test_泡が15個からはいちばん小さく():
+    assert heart_size_class(15) == "heart-crowded"
 
 
 # ===== choose_group(いちばん多いグループを選ぶ)=====
@@ -38,108 +77,40 @@ def test_気持ちがないときはNone():
     assert choose_group([]) is None
 
 
+def test_一覧にない気持ちは数えない():
+    # 「ねむい」は一覧にないので数えない → 不安
+    assert choose_group(["ねむい", "不安"]) == "不安"
+
+
 # ===== pick_teaching(教えを選ぶ)=====
 
 def test_グループの教えから選ぶ():
-    assert pick_teaching(["無常"], ["無常", "二の矢"], chooser=first) == "無常"
+    mujo = teaching(1)
+    assert pick_teaching([mujo], [mujo, teaching(2, "二の矢")], chooser=first) is mujo
 
 
 def test_グループの教えがなければ全部から選ぶ():
-    assert pick_teaching([], ["二の矢"], chooser=first) == "二の矢"
+    ninoya = teaching(2, "二の矢")
+    assert pick_teaching([], [ninoya], chooser=first) is ninoya
 
 
 def test_教えが1つもなければNone():
     assert pick_teaching([], []) is None
 
 
-# ===== validate_teaching(教えの入力チェック)=====
-
-def test_正しい入力ならNone():
-    assert validate_teaching(VALID_FORM) is None
-
-
-def test_名前が空ならエラー():
-    form = dict(VALID_FORM, name="")   # VALID_FORM をコピーして、name だけ変える
-    assert validate_teaching(form) == "教えの名前を入力してください。"
+def test_ほかの教えも見るでは今の教えを選ばない():
+    mujo = teaching(1)
+    ku = teaching(3, "空")
+    # 今の教え(1番)を除くので、いつも最初を選ぶ chooser でも「空」が選ばれる
+    assert pick_teaching([mujo, ku], [mujo, ku], chooser=first, exclude_id=1) is ku
 
 
-def test_区分が一覧にないならエラー():
-    form = dict(VALID_FORM, kind="その他")
-    assert validate_teaching(form) == "区分を選んでください。"
+def test_教えが1つしかなければ同じ教えでも選ぶ():
+    mujo = teaching(1)
+    assert pick_teaching([mujo], [mujo], chooser=first, exclude_id=1) is mujo
 
 
-# ===== きろく(段階④-1で追加)=====
-
-def test_日付を日本語にする():
-    assert format_date_jp(date(2026, 12, 24)) == "12月24日(木)"
-
-
-def test_日ごとにまとめて新しい日が上():
-    entries = [
-        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 10, 9, 0)),
-        SimpleNamespace(id=2, mood="感謝", note="", created_at=datetime(2026, 12, 11, 9, 0)),
-    ]
-    days = build_daily_records(entries, [], [])
-    assert [day["label"] for day in days] == ["12月11日(金)", "12月10日(木)"]
-
-
-def test_1日の中は最新が上で助言は気持ちの下():
-    teaching = SimpleNamespace(name="無常", message="今の不安も、ずっとは続かない。")
-    entries = [
-        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 9, 0)),
-        SimpleNamespace(id=2, mood="心配", note="", created_at=datetime(2026, 12, 11, 13, 0)),
-    ]
-    resets = [SimpleNamespace(reset_at=datetime(2026, 12, 11, 10, 30))]
-    advices = [SimpleNamespace(created_at=datetime(2026, 12, 11, 14, 0), mood_group="不安", teaching=teaching)]
-
-    day = build_daily_records(entries, resets, advices)[0]
-
-    # 13:00 心配 → その下に 14:00 の助言 → 10:30 リセット → 9:00 不安
-    assert [item["kind"] for item in day["items"]] == ["entry_group", "advice", "reset", "entry_group"]
-    assert day["entry_count"] == 2
-    assert day["reset_count"] == 1
-
-
-def test_続けてもらった助言は同じまとまりに入る():
-    teaching = SimpleNamespace(name="無常", message="今の不安も、ずっとは続かない。")
-    entries = [
-        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 9, 0)),
-        SimpleNamespace(id=2, mood="疲れた", note="", created_at=datetime(2026, 12, 11, 9, 20)),
-    ]
-    advices = [
-        SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 5), mood_group="不安", teaching=teaching),
-        SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 10), mood_group="不安", teaching=teaching),
-        SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 25), mood_group="混乱", teaching=teaching),
-    ]
-
-    day = build_daily_records(entries, [], advices)[0]
-
-    # 新しいまとまり(9:20 疲れた + 9:25 助言)が上、
-    # その下に古いまとまり(9:00 不安 + 9:10 と 9:05 の助言)
-    times = [item["at"].strftime("%H:%M") for item in day["items"]]
-    assert times == ["09:20", "09:25", "09:00", "09:10", "09:05"]
-
-
-# ===== 同じ時刻の気持ちを1行に(段階④-3で追加)=====
-
-def test_同じ時刻の気持ちは1行にまとめる():
-    entries = [
-        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 11, 19, 5)),
-        SimpleNamespace(id=2, mood="こわい", note="", created_at=datetime(2026, 12, 11, 11, 19, 20)),
-        SimpleNamespace(id=3, mood="そわそわ", note="", created_at=datetime(2026, 12, 11, 11, 19, 40)),
-        SimpleNamespace(id=4, mood="感謝", note="", created_at=datetime(2026, 12, 11, 11, 25, 0)),
-    ]
-    day = build_daily_records(entries, [], [])[0]
-
-    # 11:25 の行と、11:19 の行(3つ)の2行になる
-    assert [item["minute"] for item in day["items"]] == ["11:25", "11:19"]
-    # 11:19 の行は、新しい順(そわそわ → こわい → 不安)
-    assert [e["mood"] for e in day["items"][1]["entries"]] == ["そわそわ", "こわい", "不安"]
-    # 気持ちの数は、行の数ではなく、気持ちの数で数える
-    assert day["entry_count"] == 4
-
-
-# ===== 編集・削除(段階④-2で追加)=====
+# ===== validate_entry(気持ちの入力チェック)=====
 
 def test_気持ちの入力が正しければNone():
     assert validate_entry("不安", "") is None
@@ -153,12 +124,114 @@ def test_ひとことが201文字ならエラー():
     assert validate_entry("不安", "あ" * 201) == "ひとことは200文字までにしてください。"
 
 
-def test_削除した教えの助言もきろくに出せる():
-    entries = [SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 9, 0))]
-    # teaching=None は「教えが削除されている」状態
-    advices = [SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 5), mood_group="不安", teaching=None)]
+# ===== validate_teaching(教えの入力チェック)=====
+
+def test_正しい入力ならNone():
+    assert validate_teaching(VALID_FORM) is None
+
+
+def test_名前が空ならエラー():
+    form = dict(VALID_FORM, name="")   # VALID_FORM をコピーして、name だけ変える
+    assert validate_teaching(form) == "教えの名前を入力してください。"
+
+
+def test_同じ名前の教えがあればエラー():
+    assert validate_teaching(VALID_FORM, {"無常", "空"}) == "「無常」という名前の教えは、もうあります。"
+
+
+def test_読みがなが41文字ならエラー():
+    form = dict(VALID_FORM, reading="あ" * 41)
+    assert validate_teaching(form) == "読みがなは40文字までにしてください。"
+
+
+def test_区分が一覧にないならエラー():
+    form = dict(VALID_FORM, kind="その他")
+    assert validate_teaching(form) == "区分を選んでください。"
+
+
+# ===== きろく =====
+
+def test_日付を日本語にする():
+    assert format_date_jp(date(2026, 12, 24)) == "12月24日(木)"
+
+
+def test_時刻の幅を文字にする():
+    assert format_time_range(datetime(2026, 12, 11, 13, 48), datetime(2026, 12, 11, 13, 52)) == "13:48〜13:52"
+
+
+def test_同じ分なら時刻は1つだけ():
+    assert format_time_range(datetime(2026, 12, 11, 13, 56, 5), datetime(2026, 12, 11, 13, 56, 40)) == "13:56"
+
+
+def test_日ごとにまとめて新しい日が上():
+    entries = [
+        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 10, 9, 0)),
+        SimpleNamespace(id=2, mood="感謝", note="", created_at=datetime(2026, 12, 11, 9, 0)),
+    ]
+    days = build_daily_records(entries, [], [])
+    assert [day["label"] for day in days] == ["12月11日(金)", "12月10日(木)"]
+
+
+def test_1回分の気持ちは時刻が違っても1行にまとめる():
+    # 13:48〜13:52 に続けて置いた気持ちと、13:55 の助言 → 1回分
+    entries = [entry(1, "もやもや", 13, 48), entry(2, "疲れた", 13, 51), entry(3, "むなしい", 13, 52)]
+    advices = [advice(13, 55, "悲しみ", teaching(1))]
 
     day = build_daily_records(entries, [], advices)[0]
-    advice_item = day["items"][1]   # 気持ちの下に助言
+
+    assert len(day["items"]) == 1
+    session = day["items"][0]
+    assert session["kind"] == "session"
+    assert session["time_label"] == "13:48〜13:52"
+    # 気持ちは新しい順に1行
+    assert [e["mood"] for e in session["entries"]] == ["むなしい", "疲れた", "もやもや"]
+    # 助言は、その1回分の中に入る
+    assert len(session["advices"]) == 1
+    assert day["entry_count"] == 3
+
+
+def test_1回分ずつ最新が上でリセットが区切りになる():
+    entries = [entry(1, "不安", 9, 0), entry(2, "心配", 13, 0)]
+    resets = [SimpleNamespace(reset_at=datetime(2026, 12, 11, 10, 30))]
+    advices = [advice(14, 0, "不安", teaching(1))]
+
+    day = build_daily_records(entries, resets, advices)[0]
+
+    # 13:00 の1回分(助言つき) → 10:30 リセット → 9:00 の1回分
+    assert [item["kind"] for item in day["items"]] == ["session", "reset", "session"]
+    assert [e["mood"] for e in day["items"][0]["entries"]] == ["心配"]
+    assert len(day["items"][0]["advices"]) == 1
+    assert day["entry_count"] == 2
+    assert day["reset_count"] == 1
+
+
+def test_助言のあとに置いた気持ちは次の1回分になる():
+    entries = [entry(1, "不安", 9, 0), entry(2, "疲れた", 9, 20)]
+    advices = [
+        advice(9, 5, "不安", teaching(1)),
+        advice(9, 10, "不安", teaching(1)),   # 「ほかの教えも見る」で続けてもらった助言
+        advice(9, 25, "混乱", teaching(2, "正念", "しょうねん")),
+    ]
+
+    day = build_daily_records(entries, [], advices)[0]
+
+    newer, older = day["items"]
+    assert [e["mood"] for e in newer["entries"]] == ["疲れた"]
+    assert [a["at"].strftime("%H:%M") for a in newer["advices"]] == ["09:25"]
+    assert [e["mood"] for e in older["entries"]] == ["不安"]
+    # 続けてもらった助言は、同じ1回分に、新しい順で入る
+    assert [a["at"].strftime("%H:%M") for a in older["advices"]] == ["09:10", "09:05"]
+
+
+def test_助言には読みがなもつく():
+    day = build_daily_records([entry(1, "不安", 9, 0)], [], [advice(9, 5, "不安", teaching(1))])[0]
+    assert day["items"][0]["advices"][0]["teaching_reading"] == "むじょう"
+
+
+def test_削除した教えの助言もきろくに出せる():
+    # teaching=None は「教えが削除されている」状態
+    day = build_daily_records([entry(1, "不安", 9, 0)], [], [advice(9, 5, "不安", None)])[0]
+    advice_item = day["items"][0]["advices"][0]
     assert advice_item["teaching_name"] == "(削除した教え)"
+    assert advice_item["teaching_reading"] == ""
     assert advice_item["message"] == ""

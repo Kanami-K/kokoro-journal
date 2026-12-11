@@ -42,7 +42,8 @@
             <span class="heart-count">{{ today }}・{{ bubbles|length }}つの気持ち</span>
         </div>
 
-        <div class="heart">
+        {# heart_class:泡が多いときに、泡を小さくするためのクラス(services.heart_size_class で決める) #}
+        <div class="heart {{ heart_class }}">
             {% for b in bubbles %}
                 {# 泡。title は、カーソルを合わせたときに「ひとこと」が出るようにするため #}
                 <div class="bubble {{ b.group_key }} size-{{ loop.index0 % 5 }}" title="{{ b.note }}">

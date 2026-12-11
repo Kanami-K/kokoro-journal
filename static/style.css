@@ -451,3 +451,34 @@ a.record-mood:hover { outline: 2px solid var(--label); outline-offset: 1px; }  /
 @media (prefers-reduced-motion: reduce) {
     .bubble { animation: none; }
 }
+/* ===== 段階④-4で追加:読みがな ===== */
+rt {
+    font-size: 0.45em;
+    font-weight: 500;
+    color: #6B645C;
+    letter-spacing: 0.05em;
+}
+.advice-name rt { font-size: 0.3em; letter-spacing: 0.15em; }
+
+/* ===== 段階④-4で追加:きろく(1回分ずつ) ===== */
+.record-session { display: flex; flex-direction: column; gap: 8px; }
+/* 時刻の幅を固定して、気持ちが多くても、時刻の横で折り返すようにする */
+.record-row { align-items: flex-start; flex-wrap: nowrap; }
+.record-time { flex: 0 0 96px; width: 96px; padding-top: 4px; white-space: nowrap; }
+.record-moods { flex: 1; min-width: 0; }
+.record-note-line { margin: 0 0 0 110px; }
+
+/* ===== 段階④-4で追加:泡が多いときは小さくする ===== */
+.heart-many { gap: 6px; padding: 48px; }
+.heart-many .bubble { width: 62px; height: 62px; font-size: 12px; }
+.heart-crowded { gap: 4px; padding: 44px; }
+.heart-crowded .bubble {
+    width: 50px;
+    height: 50px;
+    padding: 0 4px;
+    box-sizing: border-box;
+    font-size: 10px;
+    line-height: 1.15;
+    overflow-wrap: anywhere;   /* 「ぐちゃぐちゃ」のような長い気持ちは、泡の中で折り返す */
+}
+.heart-crowded .bubble-delete { width: 20px; height: 20px; font-size: 12px; }

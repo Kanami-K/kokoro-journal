@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 
 {% block content %}
+{% from "macros.html" import ruby_name %}
+
 <div class="columns">
 
     {# ===== 左:教えの一覧 ===== #}
@@ -13,8 +15,8 @@
         {% for t in teachings %}
         <article class="teaching-item">
             <div class="teaching-head">
-                <strong class="teaching-name">{{ t.name }}</strong>
-                <span class="group-tag {{ group_keys[t.mood_group] }}">{{ t.mood_group }}</span>
+                <strong class="teaching-name">{{ ruby_name(t.name, t.reading) }}</strong>
+                <span class="group-tag {{ group_keys.get(t.mood_group, '') }}">{{ t.mood_group }}</span>
                 <span class="kind-text">{{ t.kind }}</span>
 
                 {# 編集・削除 #}
