@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="columns">
+
+    {# ===== 左:教えの一覧 ===== #}
+    <section class="teaching-list">
+        <div class="heart-head">
+            <h1 class="page-title">教えの一覧</h1>
+            <span class="heart-count">{{ teachings|length }}つ登録済み</span>
+        </div>
+
+        {% for t in teachings %}
+        <article class="teaching-item">
+            <div class="teaching-head">
+                <strong class="teaching-name">{{ t.name }}</strong>
+                {# グループの色で表示する(group_keys で「不安」→「anxiety」に変える) #}
+                <span class="group-tag {{ group_keys[t.mood_group] }}">{{ t.mood_group }}</span>
+                <span class="kind-text">{{ t.kind }}</span>
+            </div>
+            <p class="teaching-message">{{ t.message }}</p>
+            {% if t.source %}
+                <p class="teaching-source">出典:{{ t.source }}</p>
+            {% endif %}
+        </article>
+        {% else %}
+            <p class="heart-empty">まだ教えがありません。右のフォームから登録してみよう。</p>
+        {% endfor %}
+    </section>
+
+    {# ===== 右:教えを追加するフォーム ===== #}
+    <section class="card teaching-form">
+        <h2 class="form-title">教えを追加する</h2>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        <form action="{{ url_for('teachings') }}" method="post" class="form-stack">
+            <div class="field">
+                <label for="t-name">教えの名前</label>
+                <input id="t-name" name="name" maxlength="30" value="{{ form.name }}">
+            </div>
+
+            <div class="field">
+                <label for="t-message">ことば(自分のことばで)</label>
+                <textarea id="t-message" name="message" rows="3" maxlength="200">{{ form.message }}</textarea>
+            </div>
+
+            <div class="field">
+                <label for="t-group">合う気持ちのグループ</label>
+                <select id="t-group" name="mood_group">
+                    {% for g in mood_groups %}
+                    <option value="{{ g.name }}" {{ 'selected' if form.mood_group == g.name }}>{{ g.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="t-kind">区分</label>
+                <select id="t-kind" name="kind">
+                    {% for k in kinds %}
+                    <option value="{{ k }}" {{ 'selected' if form.kind == k }}>{{ k }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="t-source">出典(なくてもOK)</label>
+                <input id="t-source" name="source" maxlength="50" value="{{ form.source }}">
+            </div>
+
+            <button type="submit" class="btn-primary">登録する</button>
+        </form>
+    </section>
+
+</div>
+{% endblock %}

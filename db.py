@@ -1,14 +1,15 @@
 # データの読み書きをまとめたファイル(JavaのRepositoryと同じ役割)
 from datetime import datetime
 
-from models import db, Entry, Reset
+from models import db, Entry, Reset, Teaching, Advice
 
+
+# ===== 気持ち・リセット =====
 
 def add_entry(mood, note):
     """気持ちを1つ保存する"""
-    entry = Entry(mood=mood, note=note)
-    db.session.add(entry)    # 保存する予定に入れる
-    db.session.commit()      # 本当に保存する(確定)
+    db.session.add(Entry(mood=mood, note=note))
+    db.session.commit()
 
 
 def add_reset():
@@ -18,25 +19,17 @@ def add_reset():
 
 
 def get_heart_entries():
-    """こころのなか に表示する気持ちを取り出す。
-    「今日の、最後のリセットより後」の気持ちだけを、古い順に返す。"""
+    """こころのなか に表示する気持ち(今日の、最後のリセットより後)を、古い順に返す"""
     now = datetime.now()
-    # 今日の 0時0分
     start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # 今日リセットした記録のうち、いちばん新しいもの(なければ None)
     last_reset = (
         Reset.query
         .filter(Reset.reset_at >= start_of_today)
         .order_by(Reset.reset_at.desc())
         .first()
     )
-
-    # どこから表示するか:リセットしていれば、その時刻から。していなければ、今日の0時から
-    if last_reset is None:
-        since = start_of_today
-    else:
-        since = last_reset.reset_at
+    since = start_of_today if last_reset is None else last_reset.reset_at
 
     return (
         Entry.query
@@ -44,3 +37,39 @@ def get_heart_entries():
         .order_by(Entry.created_at)
         .all()
     )
+
+
+# ===== 教え =====
+
+def get_all_teachings():
+    """教えを全部、登録した順に返す"""
+    return Teaching.query.order_by(Teaching.id).all()
+
+
+def get_teachings_by_group(mood_group):
+    """指定したグループ(例:不安)の教えだけを返す"""
+    return Teaching.query.filter_by(mood_group=mood_group).all()
+
+
+def add_teaching(name, message, mood_group, kind, source):
+    """教えを1つ保存する"""
+    teaching = Teaching(
+        name=name, message=message, mood_group=mood_group, kind=kind, source=source
+    )
+    db.session.add(teaching)
+    db.session.commit()
+
+
+# ===== 助言 =====
+
+def add_advice(teaching_id, mood_group):
+    """もらった助言を記録して、その記録を返す(画面の移動先の番号に使う)"""
+    advice = Advice(teaching_id=teaching_id, mood_group=mood_group)
+    db.session.add(advice)
+    db.session.commit()
+    return advice
+
+
+def get_advice(advice_id):
+    """番号から助言の記録を取り出す。なければ「ページが見つかりません(404)」にする"""
+    return db.get_or_404(Advice, advice_id)

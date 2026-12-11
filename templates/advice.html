@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="advice-page">
+    {# 助言をもらったときに、いちばん多かった気持ちのグループ #}
+    <p class="advice-lead">「{{ advice.mood_group }}」の気持ちが多かったあなたへ</p>
+
+    <article class="advice-card">
+        <span class="kind-tag">{{ teaching.kind }}</span>
+        <h1 class="advice-name">{{ teaching.name }}</h1>
+        <p class="advice-message">{{ teaching.message }}</p>
+        {% if teaching.source %}
+            <p class="advice-source">出典:{{ teaching.source }}</p>
+        {% endif %}
+    </article>
+
+    <div class="heart-buttons">
+        {# もう一度、教えを選び直す #}
+        <form action="{{ url_for('advice') }}" method="post">
+            <button type="submit" class="btn-outline">ほかの教えも見る</button>
+        </form>
+        <a href="{{ url_for('index') }}" class="btn-dark-link">こころのなかに戻る</a>
+    </div>
+</div>
+{% endblock %}
