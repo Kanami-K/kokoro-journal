@@ -96,7 +96,7 @@ def test_1日の中は最新が上で助言は気持ちの下():
     day = build_daily_records(entries, resets, advices)[0]
 
     # 13:00 心配 → その下に 14:00 の助言 → 10:30 リセット → 9:00 不安
-    assert [item["kind"] for item in day["items"]] == ["entry", "advice", "reset", "entry"]
+    assert [item["kind"] for item in day["items"]] == ["entry_group", "advice", "reset", "entry_group"]
     assert day["entry_count"] == 2
     assert day["reset_count"] == 1
 
@@ -139,3 +139,23 @@ def test_続けてもらった助言は同じまとまりに入る():
     # その下に古いまとまり(9:00 不安 + 9:10 と 9:05 の助言)
     times = [item["at"].strftime("%H:%M") for item in day["items"]]
     assert times == ["09:20", "09:25", "09:00", "09:10", "09:05"]
+
+
+
+# ===== 同じ時刻の気持ちを1行に(段階④-3で追加)=====
+
+def test_同じ時刻の気持ちは1行にまとめる():
+    entries = [
+        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 11, 19, 5)),
+        SimpleNamespace(id=2, mood="こわい", note="", created_at=datetime(2026, 12, 11, 11, 19, 20)),
+        SimpleNamespace(id=3, mood="そわそわ", note="", created_at=datetime(2026, 12, 11, 11, 19, 40)),
+        SimpleNamespace(id=4, mood="感謝", note="", created_at=datetime(2026, 12, 11, 11, 25, 0)),
+    ]
+    day = build_daily_records(entries, [], [])[0]
+
+    # 11:25 の行と、11:19 の行(3つ)の2行になる
+    assert [item["minute"] for item in day["items"]] == ["11:25", "11:19"]
+    # 11:19 の行は、新しい順(そわそわ → こわい → 不安)
+    assert [e["mood"] for e in day["items"][1]["entries"]] == ["そわそわ", "こわい", "不安"]
+    # 気持ちの数は、行の数ではなく、気持ちの数で数える
+    assert day["entry_count"] == 4

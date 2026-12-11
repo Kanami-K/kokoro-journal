@@ -44,7 +44,16 @@
 
         <div class="heart">
             {% for b in bubbles %}
-                <span class="bubble {{ b.group_key }} size-{{ loop.index0 % 5 }}" title="{{ b.note }}">{{ b.mood }}</span>
+                {# 泡。title は、カーソルを合わせたときに「ひとこと」が出るようにするため #}
+                <div class="bubble {{ b.group_key }} size-{{ loop.index0 % 5 }}" title="{{ b.note }}">
+                    <span class="bubble-text">{{ b.mood }}</span>
+                    {# 泡を消す × ボタン。back=heart で、消したあとに こころのなか に戻る #}
+                    <form action="{{ url_for('delete_entry', entry_id=b.id) }}" method="post"
+                          class="bubble-delete-form" onsubmit="return confirm('「{{ b.mood }}」を消しますか?');">
+                        <input type="hidden" name="back" value="heart">
+                        <button type="submit" class="bubble-delete" aria-label="「{{ b.mood }}」を消す">×</button>
+                    </form>
+                </div>
             {% else %}
                 <p class="heart-empty">まだ からっぽ。<br>今の気持ちを置いてみよう。</p>
             {% endfor %}

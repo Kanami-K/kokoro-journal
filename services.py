@@ -129,42 +129,57 @@ def arrange_day_items(day_items):
     - 気持ちと、そのあとにもらった助言を1つのまとまりにする
     - 助言のあとに新しい気持ちを置いたら、そこから次のまとまり
     - リセットは、それだけで1つの区切りにする
-    - まとまりは新しい順。まとまりの中は、気持ち(新しい順)の下に助言(新しい順)"""
-    chunks = []                                  # まとまりのリスト(古い順)
-    current = {"entries": [], "advices": []}     # 今作っているまとまり
+    - まとまりは新しい順。まとまりの中は、気持ち(新しい順)の下に助言(新しい順)
+    - 同じ「時:分」に続けて置いた気持ちは、1行(entry_group)にまとめる"""
+    chunks = []
+    current = {"entries": [], "advices": []}
 
     for item in day_items:
         if item["kind"] == "entry":
-            # 助言をもらったあとに新しい気持ちが来たら、今のまとまりを閉じて、次のまとまりへ
             if current["advices"]:
                 chunks.append(current)
                 current = {"entries": [], "advices": []}
             current["entries"].append(item)
-
         elif item["kind"] == "advice":
-            # 助言は、今のまとまりに入れる(続けてもらった助言も、同じまとまりに入る)
             current["advices"].append(item)
-
         else:
-            # リセット:今のまとまりを閉じて、リセットだけの区切りを入れる
             if current["entries"] or current["advices"]:
                 chunks.append(current)
             chunks.append({"reset": item})
             current = {"entries": [], "advices": []}
 
-    # 最後のまとまりも忘れずに入れる
     if current["entries"] or current["advices"]:
         chunks.append(current)
 
-    # 新しいまとまりから順に、画面に出す順番で1つのリストにする
     arranged = []
     for chunk in reversed(chunks):
         if "reset" in chunk:
             arranged.append(chunk["reset"])
         else:
-            arranged.extend(reversed(chunk["entries"]))   # 気持ち(新しい順)
-            arranged.extend(reversed(chunk["advices"]))   # その下に助言(新しい順)
+            # 気持ち(新しい順)を、同じ時刻ごとに1行にまとめてから入れる
+            newest_first = list(reversed(chunk["entries"]))
+            arranged.extend(group_entries_by_minute(newest_first))
+            arranged.extend(reversed(chunk["advices"]))
     return arranged
+
+
+def group_entries_by_minute(entries):
+    """並んでいる気持ちのうち、同じ「時:分」のものを1つの行(entry_group)にまとめる。
+    例:11:19 そわそわ / 11:19 こわい / 11:19 不安 → 11:19 [そわそわ, こわい, 不安]"""
+    groups = []
+    for entry in entries:
+        minute = entry["at"].strftime("%H:%M")
+        # 1つ前の行と同じ時刻なら、その行に足す
+        if groups and groups[-1]["minute"] == minute:
+            groups[-1]["entries"].append(entry)
+        else:
+            groups.append({
+                "kind": "entry_group",
+                "at": entry["at"],
+                "minute": minute,
+                "entries": [entry],
+            })
+    return groups
 
 
 # ===== 気持ちの入力チェック(段階④-2で追加) =====

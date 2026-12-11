@@ -3,20 +3,45 @@
 {% block content %}
 <div class="edit-page">
     <section class="card">
-        <h1 class="page-title">教えを編集する</h1>
-        <p class="lead">「{{ teaching.name }}」を書きかえます。</p>
+        <h1 class="page-title">気持ちを編集する</h1>
+        <p class="lead">
+            {{ entry.created_at.month }}月{{ entry.created_at.day }}日 {{ entry.created_at.strftime('%H:%M') }} に置いた気持ち
+        </p>
 
         {% if error %}
             <p class="error">{{ error }}</p>
         {% endif %}
 
-        <form action="{{ url_for('edit_teaching', teaching_id=teaching.id) }}" method="post" class="form-stack">
-            {# 登録の画面と同じ入力欄を読み込む #}
-            {% include "teaching_fields.html" %}
+        <form action="{{ url_for('edit_entry', entry_id=entry.id) }}" method="post">
+            <fieldset class="moods">
+                <legend class="sr-only">気持ちを選ぶ</legend>
+                {% for group in mood_groups %}
+                <div class="mood-row">
+                    <span class="group-name {{ group.key }}">{{ group.name }}</span>
+                    {% for mood in group.moods %}
+                    <input type="radio" name="mood" value="{{ mood }}"
+                           id="mood-{{ group.key }}-{{ loop.index }}" class="mood-radio"
+                           {{ 'checked' if form.mood == mood }}>
+                    <label for="mood-{{ group.key }}-{{ loop.index }}"
+                           class="mood-chip {{ group.key }}">{{ mood }}</label>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </fieldset>
+
+            <label for="note" class="note-label">ひとこと(なくてもOK)</label>
+            <textarea id="note" name="note" rows="3" maxlength="200" class="note-input">{{ form.note }}</textarea>
+
             <div class="form-buttons">
                 <button type="submit" class="btn-primary">保存する</button>
-                <a href="{{ url_for('teachings') }}" class="btn-outline-link">やめる</a>
+                <a href="{{ url_for('records') }}" class="btn-outline-link">やめる</a>
             </div>
+        </form>
+
+        {# 削除は、上の保存のフォームとは別のフォームにする(フォームの中にフォームは入れられないため) #}
+        <form action="{{ url_for('delete_entry', entry_id=entry.id) }}" method="post"
+              class="delete-area" onsubmit="return confirm('この気持ちを削除しますか?');">
+            <button type="submit" class="mini-delete">この気持ちを削除する</button>
         </form>
     </section>
 </div>

@@ -21,7 +21,7 @@ def render_index(error=None):
     bubbles = []
     for entry in repo.get_heart_entries():
         group = find_group(entry.mood)
-        bubbles.append({"mood": entry.mood, "note": entry.note, "group_key": group["key"]})
+        bubbles.append({"id": entry.id, "mood": entry.mood, "note": entry.note, "group_key": group["key"]})
 
     return render_template(
         "index.html",
@@ -140,8 +140,11 @@ def edit_entry(entry_id):
 
 @app.route("/entries/<int:entry_id>/delete", methods=["POST"])
 def delete_entry(entry_id):
-    """気持ちを削除する(POST)"""
+    """気持ちを削除する(POST)。
+    こころのなかの泡から消したときは、こころのなかに戻る。それ以外は、きろくに戻る"""
     repo.delete_entry(repo.get_entry(entry_id))
+    if request.form.get("back") == "heart":
+        return redirect(url_for("index"))
     return redirect(url_for("records"))
 
 

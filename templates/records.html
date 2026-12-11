@@ -2,7 +2,10 @@
 
 {% block content %}
 <div class="records-page">
-    <h1 class="page-title">きろく</h1>
+    <div class="heart-head">
+        <h1 class="page-title">きろく</h1>
+        <span class="heart-count">気持ちを押すと、編集・削除できます</span>
+    </div>
 
     {% for day in days %}
     <section class="day-card">
@@ -16,19 +19,23 @@
         {# day['items'] と書くのは、day.items だと辞書の items() という機能と区別がつかなくなるため #}
         {% for item in day['items'] %}
 
-            {% if item.kind == 'entry' %}
-            <div class="record-row">
-                <span class="record-time">{{ item.at.strftime('%H:%M') }}</span>
-                <span class="record-mood {{ item.group_key }}">{{ item.mood }}</span>
-                <span class="record-note">{{ item.note }}</span>
-                {# 編集・削除 #}
-                <span class="mini-actions">
-                    <a href="{{ url_for('edit_entry', entry_id=item.id) }}" class="mini-link">編集</a>
-                    <form action="{{ url_for('delete_entry', entry_id=item.id) }}" method="post"
-                          class="inline-form" onsubmit="return confirm('この気持ちを削除しますか?');">
-                        <button type="submit" class="mini-delete">削除</button>
-                    </form>
-                </span>
+            {% if item.kind == 'entry_group' %}
+            {# 同じ時刻の気持ちを1行に並べる #}
+            <div class="record-group">
+                <div class="record-row">
+                    <span class="record-time">{{ item.minute }}</span>
+                    <div class="record-moods">
+                        {% for e in item.entries %}
+                        {# 気持ちの丸を押すと、編集の画面へ #}
+                        <a href="{{ url_for('edit_entry', entry_id=e.id) }}"
+                           class="record-mood {{ e.group_key }}" title="編集・削除する">{{ e.mood }}</a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {# ひとことがある気持ちだけ、行の下に出す(for の後ろの if で、絞りこめる) #}
+                {% for e in item.entries if e.note %}
+                <p class="record-note-line"><span class="record-note-mood">{{ e.mood }}</span>{{ e.note }}</p>
+                {% endfor %}
             </div>
 
             {% elif item.kind == 'reset' %}
