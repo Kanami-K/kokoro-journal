@@ -1,0 +1,79 @@
+<!-- base.html(土台)を使う -->
+{% extends "base.html" %}
+
+{# ここから下が、base.html の真ん中に入る中身 #}
+{% block content %}
+<div class="columns">
+
+    <!-- ===== 左:今の気持ちを入力する ===== -->
+    <section class="card">
+        <h1 class="page-title">今の気持ち</h1>
+        <p class="lead">いちばん近い気持ちを選んで、ひとこと置いていきましょう。</p>
+
+        <!-- 入力エラーがあるときだけ表示する -->
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        <!-- 送信すると POST /entries に送られる -->
+        <form action="{{ url_for('add_entry') }}" method="post">
+            <fieldset class="moods">
+                <legend class="sr-only">気持ちを選ぶ</legend>
+
+                <!-- グループごとに1行(Thymeleafの th:each と同じ) -->
+                {% for group in mood_groups %}
+                <div class="mood-row">
+                    <span class="group-name {{ group.key }}">{{ group.name }}</span>
+
+                    <!-- グループの中の気持ちを、ボタンのように並べる -->
+                    <!-- 中身はラジオボタン(どれか1つだけ選べる)。見た目をCSSで丸いボタンにしている -->
+                    {% for mood in group.moods %}
+                    <input type="radio" name="mood" value="{{ mood }}"
+                           id="mood-{{ group.key }}-{{ loop.index }}" class="mood-radio">
+                    <label for="mood-{{ group.key }}-{{ loop.index }}"
+                           class="mood-chip {{ group.key }}">{{ mood }}</label>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </fieldset>
+
+            <label for="note" class="note-label">ひとこと(なくてもOK)</label>
+            <textarea id="note" name="note" rows="3" maxlength="200" class="note-input"></textarea>
+
+            <button type="submit" class="btn-primary">こころに置く</button>
+        </form>
+    </section>
+
+    <!-- ===== 右:こころのなか ===== -->
+    <section class="heart-area">
+        <div class="heart-head">
+            <h2>こころのなか</h2>
+            <!-- bubbles|length で、泡の数を数える -->
+            <span class="heart-count">{{ today }}・{{ bubbles|length }}つの気持ち</span>
+        </div>
+
+        <div class="heart">
+            <!-- 泡を1つずつ表示する。大きさは5種類を順番に使う -->
+            <!-- title は、マウスを乗せたときに「ひとこと」が出るようにするため -->
+            {% for b in bubbles %}
+                <span class="bubble {{ b.group_key }} size-{{ loop.index0 % 5 }}" title="{{ b.note }}">{{ b.mood }}</span>
+            {% else %}
+                <!-- 泡が1つもないとき -->
+                <p class="heart-empty">まだ からっぽ。<br>今の気持ちを置いてみよう。</p>
+            {% endfor %}
+        </div>
+
+        <div class="heart-buttons">
+            <!-- 助言は段階③で作るので、今は押せないようにしておく -->
+            <button type="button" class="btn-advice" disabled>助言をもらう</button>
+
+            <!-- リセットはデータを変える操作なので POST で送る -->
+            <form action="{{ url_for('reset') }}" method="post">
+                <button type="submit" class="btn-outline">リセットしてまっさらに</button>
+            </form>
+        </div>
+        <p class="small">「助言をもらう」は、次の段階で使えるようになります。</p>
+    </section>
+
+</div>
+{% endblock %}

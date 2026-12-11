@@ -1,0 +1,198 @@
+/* ===== 画面全体 ===== */
+body {
+    margin: 0;
+    background: #F7F3EC;                         /* 和紙のようなやわらかい背景 */
+    color: #2E2B28;
+    font-family: "Zen Maru Gothic", sans-serif;  /* 丸みのある文字 */
+}
+
+/* ===== 気持ちのグループごとの色 =====
+   --ink:文字の色 / --line:枠の色 / --soft:うすい背景色 / --label:グループ名の色
+   グループのクラス(anxiety など)をつけるだけで、その色になるようにしている */
+.anxiety  { --ink: #2E3E52; --line: #D5DCE4; --soft: #DCE5EE; --label: #5B6F86; }
+.anger    { --ink: #6A3D2E; --line: #EBD6CE; --soft: #F3E1DA; --label: #A15C45; }
+.sad      { --ink: #433B6A; --line: #DEDAEE; --soft: #E6E2F2; --label: #6A5E9A; }
+.confused { --ink: #5A4A1F; --line: #EADFC2; --soft: #F1E8CF; --label: #8A7232; }
+.calm     { --ink: #2F5240; --line: #D3E5D8; --soft: #DCEBE0; --label: #4E7A5E; }
+
+/* ===== 上のヘッダー ===== */
+.header {
+    display: flex;
+    justify-content: space-between;  /* アプリ名を左、メニューを右に */
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 20px 40px;
+    background: #FBF8F3;
+    border-bottom: 1px solid #E4DDD1;
+}
+.app-name { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
+.nav { display: flex; gap: 8px; }
+.nav a {
+    padding: 10px 18px;
+    border-radius: 999px;            /* ころんとした丸い形 */
+    color: #4A4540;
+    text-decoration: none;
+}
+.nav a.active { background: #2E2B28; color: #FBF8F3; }  /* 今いる画面のメニュー */
+
+/* ===== 真ん中 ===== */
+.main { max-width: 1080px; margin: 0 auto; padding: 36px 40px; }
+.columns {
+    display: flex;
+    flex-wrap: wrap;                 /* 画面がせまいときは縦に並ぶ */
+    gap: 32px;
+    align-items: flex-start;
+}
+
+/* ===== 左:今の気持ち ===== */
+.card {
+    flex: 1 1 420px;
+    min-width: 0;
+    background: #FFFFFF;
+    border-radius: 24px;
+    padding: 28px;
+    box-shadow: 0 2px 10px rgba(60, 50, 40, 0.06);
+}
+.page-title { margin: 0 0 4px; font-size: 24px; font-weight: 700; }
+.lead { margin: 0 0 20px; font-size: 14px; color: #6B645C; }
+.error {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #FBEBE6;
+    color: #8A3A22;
+    font-size: 14px;
+}
+
+.moods { border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+/* 画面には見せないが、読み上げソフトには伝わるようにする */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mood-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.group-name { width: 56px; font-size: 13px; font-weight: 700; color: var(--label); }
+
+/* ラジオボタンの丸は見えなくして、label を丸いボタンの見た目にする */
+.mood-radio { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mood-chip {
+    padding: 8px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #FFFFFF;
+    color: var(--ink);
+    font-size: 14px;
+    cursor: pointer;
+}
+.mood-chip:hover { background: var(--soft); }
+/* 選ばれている気持ちだけ、枠を太く、色をつける */
+.mood-radio:checked + .mood-chip {
+    border: 2px solid var(--label);
+    background: var(--soft);
+    font-weight: 700;
+}
+/* キーボードで選んでいるときに、どこにいるか分かるようにする */
+.mood-radio:focus-visible + .mood-chip { outline: 2px solid #4F5D8A; outline-offset: 2px; }
+
+.note-label { display: block; margin: 22px 0 8px; font-size: 14px; font-weight: 500; }
+.note-input {
+    width: 100%;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 15px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid #DCD4C8;
+    background: #FBF8F3;
+    resize: vertical;
+}
+.btn-primary {
+    margin-top: 16px;
+    width: 100%;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 14px;
+    border: none;
+    border-radius: 999px;
+    background: #2E2B28;
+    color: #FBF8F3;
+    cursor: pointer;
+}
+
+/* ===== 右:こころのなか ===== */
+.heart-area {
+    flex: 1 1 420px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+}
+.heart-head { width: 100%; display: flex; justify-content: space-between; align-items: baseline; }
+.heart-head h2 { margin: 0; font-size: 24px; }
+.heart-count { font-size: 14px; color: #6B645C; }
+
+/* 丸い「こころ」 */
+.heart {
+    width: 400px;
+    max-width: 100%;
+    aspect-ratio: 1 / 1;             /* 縦と横を同じ長さにして、まんまるにする */
+    box-sizing: border-box;
+    padding: 56px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 2px solid #E4DDD1;
+    box-shadow: inset 0 -16px 40px rgba(120, 100, 80, 0.08);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-content: center;
+    gap: 10px;
+    overflow: hidden;                /* 泡が多すぎたら、はみ出た分は隠す */
+}
+
+/* 泡 */
+.bubble {
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--soft);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+}
+/* 泡の大きさ5種類 */
+.size-0 { width: 104px; height: 104px; font-size: 16px; }
+.size-1 { width: 84px;  height: 84px; }
+.size-2 { width: 76px;  height: 76px; }
+.size-3 { width: 88px;  height: 88px; }
+.size-4 { width: 70px;  height: 70px; font-size: 13px; }
+
+.heart-empty { margin: 0; text-align: center; color: #6B645C; line-height: 1.8; }
+
+.heart-buttons { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.heart-buttons form { margin: 0; }
+.btn-advice {
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 14px 28px;
+    border: none;
+    border-radius: 999px;
+    background: #4F5D8A;
+    color: #FFFFFF;
+    cursor: pointer;
+}
+.btn-advice:disabled { opacity: 0.45; cursor: not-allowed; }  /* 押せないときはうすくする */
+.btn-outline {
+    font-family: inherit;
+    font-size: 15px;
+    padding: 14px 24px;
+    border: 1px solid #CFC6B8;
+    border-radius: 999px;
+    background: transparent;
+    color: #4A4540;
+    cursor: pointer;
+}
+.small { margin: 0; font-size: 12px; color: #6B645C; }

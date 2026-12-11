@@ -1,0 +1,13 @@
+# 仮想環境(Flaskなどの部品の置き場。requirements.txt があれば自宅でも作り直せる)
+.venv/
+
+# Pythonが自動で作る一時ファイル
+__pycache__/
+*.pyc
+
+# データベースのファイル(訓練校と自宅で、それぞれ別のデータを使うため)
+instance/
+*.db
+
+# PyCharmの設定(PCごとに違うので入れない)
+.idea/
