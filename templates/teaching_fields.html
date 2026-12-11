@@ -1,0 +1,33 @@
+{# 教えの入力欄(登録と編集で共通)。ほかの画面から {% include %} で読み込んで使う #}
+<div class="field">
+    <label for="t-name">教えの名前</label>
+    <input id="t-name" name="name" maxlength="30" value="{{ form.name }}">
+</div>
+
+<div class="field">
+    <label for="t-message">ことば(自分のことばで)</label>
+    <textarea id="t-message" name="message" rows="3" maxlength="200">{{ form.message }}</textarea>
+</div>
+
+<div class="field">
+    <label for="t-group">合う気持ちのグループ</label>
+    <select id="t-group" name="mood_group">
+        {% for g in mood_groups %}
+        <option value="{{ g.name }}" {{ 'selected' if form.mood_group == g.name }}>{{ g.name }}</option>
+        {% endfor %}
+    </select>
+</div>
+
+<div class="field">
+    <label for="t-kind">区分</label>
+    <select id="t-kind" name="kind">
+        {% for k in kinds %}
+        <option value="{{ k }}" {{ 'selected' if form.kind == k }}>{{ k }}</option>
+        {% endfor %}
+    </select>
+</div>
+
+<div class="field">
+    <label for="t-source">出典(なくてもOK)</label>
+    <input id="t-source" name="source" maxlength="50" value="{{ form.source }}">
+</div>

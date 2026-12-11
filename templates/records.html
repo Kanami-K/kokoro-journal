@@ -4,7 +4,6 @@
 <div class="records-page">
     <h1 class="page-title">きろく</h1>
 
-    {# 1日ずつカードにする(新しい日が上) #}
     {% for day in days %}
     <section class="day-card">
         <div class="day-head">
@@ -18,15 +17,21 @@
         {% for item in day['items'] %}
 
             {% if item.kind == 'entry' %}
-            {# 気持ち:時刻・気持ち(グループの色)・ひとこと #}
             <div class="record-row">
                 <span class="record-time">{{ item.at.strftime('%H:%M') }}</span>
                 <span class="record-mood {{ item.group_key }}">{{ item.mood }}</span>
                 <span class="record-note">{{ item.note }}</span>
+                {# 編集・削除 #}
+                <span class="mini-actions">
+                    <a href="{{ url_for('edit_entry', entry_id=item.id) }}" class="mini-link">編集</a>
+                    <form action="{{ url_for('delete_entry', entry_id=item.id) }}" method="post"
+                          class="inline-form" onsubmit="return confirm('この気持ちを削除しますか?');">
+                        <button type="submit" class="mini-delete">削除</button>
+                    </form>
+                </span>
             </div>
 
             {% elif item.kind == 'reset' %}
-            {# リセット:点線で区切る #}
             <div class="record-reset">
                 <span class="record-line"></span>
                 ここでリセット({{ item.at.strftime('%H:%M') }})
@@ -34,10 +39,9 @@
             </div>
 
             {% else %}
-            {# 助言 #}
             <div class="record-advice">
                 <span class="record-advice-label">{{ item.at.strftime('%H:%M') }} の助言(「{{ item.mood_group }}」が多かったとき)</span>
-                <span>{{ item.teaching_name }} ── {{ item.message }}</span>
+                <span>{{ item.teaching_name }}{% if item.message %} ── {{ item.message }}{% endif %}</span>
             </div>
             {% endif %}
 

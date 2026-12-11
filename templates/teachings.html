@@ -14,9 +14,18 @@
         <article class="teaching-item">
             <div class="teaching-head">
                 <strong class="teaching-name">{{ t.name }}</strong>
-                {# グループの色で表示する(group_keys で「不安」→「anxiety」に変える) #}
                 <span class="group-tag {{ group_keys[t.mood_group] }}">{{ t.mood_group }}</span>
                 <span class="kind-text">{{ t.kind }}</span>
+
+                {# 編集・削除 #}
+                <span class="mini-actions">
+                    <a href="{{ url_for('edit_teaching', teaching_id=t.id) }}" class="mini-link">編集</a>
+                    {# onsubmit の confirm で「削除しますか?」と確認する。キャンセルなら送信しない #}
+                    <form action="{{ url_for('delete_teaching', teaching_id=t.id) }}" method="post"
+                          class="inline-form" onsubmit="return confirm('「{{ t.name }}」を削除しますか?');">
+                        <button type="submit" class="mini-delete">削除</button>
+                    </form>
+                </span>
             </div>
             <p class="teaching-message">{{ t.message }}</p>
             {% if t.source %}
@@ -37,39 +46,8 @@
         {% endif %}
 
         <form action="{{ url_for('teachings') }}" method="post" class="form-stack">
-            <div class="field">
-                <label for="t-name">教えの名前</label>
-                <input id="t-name" name="name" maxlength="30" value="{{ form.name }}">
-            </div>
-
-            <div class="field">
-                <label for="t-message">ことば(自分のことばで)</label>
-                <textarea id="t-message" name="message" rows="3" maxlength="200">{{ form.message }}</textarea>
-            </div>
-
-            <div class="field">
-                <label for="t-group">合う気持ちのグループ</label>
-                <select id="t-group" name="mood_group">
-                    {% for g in mood_groups %}
-                    <option value="{{ g.name }}" {{ 'selected' if form.mood_group == g.name }}>{{ g.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="field">
-                <label for="t-kind">区分</label>
-                <select id="t-kind" name="kind">
-                    {% for k in kinds %}
-                    <option value="{{ k }}" {{ 'selected' if form.kind == k }}>{{ k }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="field">
-                <label for="t-source">出典(なくてもOK)</label>
-                <input id="t-source" name="source" maxlength="50" value="{{ form.source }}">
-            </div>
-
+            {# 入力欄は teaching_fields.html にまとめてある #}
+            {% include "teaching_fields.html" %}
             <button type="submit" class="btn-primary">登録する</button>
         </form>
     </section>

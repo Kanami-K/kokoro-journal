@@ -91,12 +91,13 @@ def build_daily_records(entries, resets, advices):
     for reset in resets:
         items.append({"kind": "reset", "at": reset.reset_at})
     for advice in advices:
+        teaching = advice.teaching  # 教えが削除されていると None になる
         items.append({
             "kind": "advice",
             "at": advice.created_at,
             "mood_group": advice.mood_group,
-            "teaching_name": advice.teaching.name,
-            "message": advice.teaching.message,
+            "teaching_name": teaching.name if teaching else "(削除した教え)",
+            "message": teaching.message if teaching else "",
         })
 
     # まず、起きた順番(古い順)に並べる。まとまりを作るには、起きた順に見ていく必要があるため
@@ -164,3 +165,15 @@ def arrange_day_items(day_items):
             arranged.extend(reversed(chunk["entries"]))   # 気持ち(新しい順)
             arranged.extend(reversed(chunk["advices"]))   # その下に助言(新しい順)
     return arranged
+
+
+# ===== 気持ちの入力チェック(段階④-2で追加) =====
+
+def validate_entry(mood, note):
+    """気持ちの入力チェック。「置くとき」と「編集するとき」の両方で使う。
+    問題があればメッセージを、なければ None を返す"""
+    if find_group(mood) is None:
+        return "気持ちをひとつ選んでください。"
+    if len(note) > 200:
+        return "ひとことは200文字までにしてください。"
+    return None

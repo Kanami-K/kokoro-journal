@@ -90,3 +90,47 @@ def get_all_resets():
 def get_all_advices():
     """もらった助言を全部、古い順に返す"""
     return Advice.query.order_by(Advice.created_at).all()
+
+
+
+# ===== 編集・削除(段階④-2で追加) =====
+
+def get_entry(entry_id):
+    """番号から気持ちを1つ取り出す。なければ404"""
+    return db.get_or_404(Entry, entry_id)
+
+
+def update_entry(entry, mood, note):
+    """気持ちを書きかえる。
+    取り出したものの中身を変えて commit すれば保存される
+    (JPAで、取り出したEntityの値を変えると保存されるのと同じ)"""
+    entry.mood = mood
+    entry.note = note
+    db.session.commit()
+
+
+def delete_entry(entry):
+    """気持ちを削除する"""
+    db.session.delete(entry)
+    db.session.commit()
+
+
+def get_teaching(teaching_id):
+    """番号から教えを1つ取り出す。なければ404"""
+    return db.get_or_404(Teaching, teaching_id)
+
+
+def update_teaching(teaching, form):
+    """教えを書きかえる(form は入力された値の辞書)"""
+    teaching.name = form["name"]
+    teaching.message = form["message"]
+    teaching.mood_group = form["mood_group"]
+    teaching.kind = form["kind"]
+    teaching.source = form["source"]
+    db.session.commit()
+
+
+def delete_teaching(teaching):
+    """教えを削除する"""
+    db.session.delete(teaching)
+    db.session.commit()

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="edit-page">
+    <section class="card">
+        <h1 class="page-title">教えを編集する</h1>
+        <p class="lead">「{{ teaching.name }}」を書きかえます。</p>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        <form action="{{ url_for('edit_teaching', teaching_id=teaching.id) }}" method="post" class="form-stack">
+            {# 登録の画面と同じ入力欄を読み込む #}
+            {% include "teaching_fields.html" %}
+            <div class="form-buttons">
+                <button type="submit" class="btn-primary">保存する</button>
+                <a href="{{ url_for('teachings') }}" class="btn-outline-link">やめる</a>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

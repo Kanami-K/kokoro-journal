@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="edit-page">
+    <section class="card">
+        <h1 class="page-title">気持ちを編集する</h1>
+        <p class="lead">
+            {{ entry.created_at.month }}月{{ entry.created_at.day }}日 {{ entry.created_at.strftime('%H:%M') }} に置いた気持ち
+        </p>
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        <form action="{{ url_for('edit_entry', entry_id=entry.id) }}" method="post">
+            <fieldset class="moods">
+                <legend class="sr-only">気持ちを選ぶ</legend>
+                {% for group in mood_groups %}
+                <div class="mood-row">
+                    <span class="group-name {{ group.key }}">{{ group.name }}</span>
+                    {% for mood in group.moods %}
+                    {# 今の気持ちには、最初から✓(checked)を入れておく #}
+                    <input type="radio" name="mood" value="{{ mood }}"
+                           id="mood-{{ group.key }}-{{ loop.index }}" class="mood-radio"
+                           {{ 'checked' if form.mood == mood }}>
+                    <label for="mood-{{ group.key }}-{{ loop.index }}"
+                           class="mood-chip {{ group.key }}">{{ mood }}</label>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+            </fieldset>
+
+            <label for="note" class="note-label">ひとこと(なくてもOK)</label>
+            <textarea id="note" name="note" rows="3" maxlength="200" class="note-input">{{ form.note }}</textarea>
+
+            <div class="form-buttons">
+                <button type="submit" class="btn-primary">保存する</button>
+                <a href="{{ url_for('records') }}" class="btn-outline-link">やめる</a>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

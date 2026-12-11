@@ -336,3 +336,39 @@ body {
     font-size: 15px;
 }
 .record-advice-label { font-size: 13px; font-weight: 700; color: #4F5D8A; }
+
+/* ===== 段階④-2で追加:編集・削除 ===== */
+/* 行の右はしに置く、小さな「編集」「削除」 */
+.mini-actions {
+    margin-left: auto;              /* 右はしに寄せる */
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+}
+.mini-link { color: #4F5D8A; }
+.inline-form { margin: 0; display: inline; }
+/* 削除ボタンは、リンクのような見た目にする */
+.mini-delete {
+    padding: 0;
+    border: none;
+    background: none;
+    font-family: inherit;
+    font-size: 13px;
+    color: #A15C45;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* 編集の画面 */
+.edit-page { max-width: 640px; margin: 0 auto; }
+.form-buttons { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.form-buttons .btn-primary { margin-top: 0; flex: 1; }
+.btn-outline-link {
+    padding: 14px 24px;
+    border-radius: 999px;
+    border: 1px solid #CFC6B8;
+    color: #4A4540;
+    text-decoration: none;
+    font-size: 15px;
+}
