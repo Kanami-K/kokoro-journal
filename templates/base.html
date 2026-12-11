@@ -13,8 +13,7 @@
         <nav class="nav">
             {# active の値で、今いる画面のメニューを目立たせる #}
             <a href="{{ url_for('index') }}" class="{{ 'active' if active == 'heart' }}">こころのなか</a>
-            {# きろくの画面は段階④で作る #}
-            <a href="#">きろく</a>
+            <a href="{{ url_for('records') }}" class="{{ 'active' if active == 'records' }}">きろく</a>
             <a href="{{ url_for('teachings') }}" class="{{ 'active' if active == 'teachings' }}">教え</a>
         </nav>
     </header>

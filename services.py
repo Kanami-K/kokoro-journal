@@ -57,3 +57,64 @@ def validate_teaching(form):
     if len(form["source"]) > 50:
         return "出典は50文字までにしてください。"
     return None
+
+
+
+# ===== きろく(段階④-1で追加) =====
+
+WEEKDAYS = "月火水木金土日"
+
+
+def format_date_jp(d):
+    """日付を「12月11日(金)」のような文字にする"""
+    return f"{d.month}月{d.day}日({WEEKDAYS[d.weekday()]})"
+
+
+def build_daily_records(entries, resets, advices):
+    """気持ち・リセット・助言を、1日ごとにまとめて返す。
+    - 新しい日が上(リストの先頭)
+    - 1日の中は、古い順(最新が上へ)
+    - 日ごとに、気持ちの数とリセットの回数も数える"""
+
+    # 3種類の記録を、同じ形の辞書にそろえて1つのリストに入れる
+    # kind で「何の記録か」を見分ける
+    items = []
+    for entry in entries:
+        group = find_group(entry.mood)
+        items.append({
+            "kind": "entry",
+            "at": entry.created_at,
+            "id": entry.id,
+            "mood": entry.mood,
+            "note": entry.note,
+            "group_key": group["key"] if group else "",
+        })
+    for reset in resets:
+        items.append({"kind": "reset", "at": reset.reset_at})
+    for advice in advices:
+        items.append({
+            "kind": "advice",
+            "at": advice.created_at,
+            "mood_group": advice.mood_group,
+            "teaching_name": advice.teaching.name,
+            "message": advice.teaching.message,
+        })
+
+    # 時刻の新しい順に並べる(reverse=True で逆順。Javaの Comparator.reversed() と同じ)
+    items.sort(key=lambda item: item["at"], reverse=True)
+
+    # 日付ごとに分ける。辞書は入れた順番を覚えているので、新しい日からから順に入る
+    days = {}
+    for item in items:
+        d = item["at"].date()
+        if d not in days:
+            days[d] = {"label": format_date_jp(d), "items": [], "entry_count": 0, "reset_count": 0}
+        day = days[d]
+        day["items"].append(item)
+        if item["kind"] == "entry":
+            day["entry_count"] += 1
+        elif item["kind"] == "reset":
+            day["reset_count"] += 1
+
+    # 最初から新しい順に入れているので、そのまま返せば新しい日が上になる
+    return list(days.values())

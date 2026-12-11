@@ -1,7 +1,10 @@
 # services.py の自動テスト(JavaのJUnitと同じ役割)
 # 実行方法:ターミナルで  python -m pytest
 # Pythonは日本語の関数名も使えるので、テストの名前を日本語にしている
-from services import choose_group, pick_teaching, validate_teaching
+from datetime import date, datetime
+from types import SimpleNamespace
+
+from services import choose_group, pick_teaching, validate_teaching, format_date_jp, build_daily_records
 
 
 def first(items):
@@ -63,3 +66,36 @@ def test_名前が空ならエラー():
 def test_区分が一覧にないならエラー():
     form = dict(VALID_FORM, kind="その他")
     assert validate_teaching(form) == "区分を選んでください。"
+
+
+
+# ===== きろく(段階④-1で追加)=====
+
+def test_日付を日本語にする():
+    assert format_date_jp(date(2026, 12, 24)) == "12月24日(木)"
+
+
+def test_日ごとにまとめて新しい日が上():
+    entries = [
+        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 10, 9, 0)),
+        SimpleNamespace(id=2, mood="感謝", note="", created_at=datetime(2026, 12, 11, 9, 0)),
+    ]
+    days = build_daily_records(entries, [], [])
+    assert [day["label"] for day in days] == ["12月11日(金)", "12月10日(木)"]
+
+
+def test_1日の中は新しい順で数も数える():
+    teaching = SimpleNamespace(name="無常", message="今の不安も、ずっとは続かない。")
+    entries = [
+        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 9, 0)),
+        SimpleNamespace(id=2, mood="心配", note="", created_at=datetime(2026, 12, 11, 13, 0)),
+    ]
+    resets = [SimpleNamespace(reset_at=datetime(2026, 12, 11, 10, 30))]
+    advices = [SimpleNamespace(created_at=datetime(2026, 12, 11, 14, 0), mood_group="不安", teaching=teaching)]
+
+    day = build_daily_records(entries, resets, advices)[0]
+
+    # 14:00 助言 → 13:00 気持ち → 10:30 リセット → 9:00 気持ち の順(最新が上)
+    assert [item["kind"] for item in day["items"]] == ["advice", "entry", "reset", "entry"]
+    assert day["entry_count"] == 2
+    assert day["reset_count"] == 1

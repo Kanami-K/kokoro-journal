@@ -73,3 +73,20 @@ def add_advice(teaching_id, mood_group):
 def get_advice(advice_id):
     """番号から助言の記録を取り出す。なければ「ページが見つかりません(404)」にする"""
     return db.get_or_404(Advice, advice_id)
+
+
+# ===== きろく(段階④-1で追加) =====
+
+def get_all_entries():
+    """気持ちを全部、古い順に返す"""
+    return Entry.query.order_by(Entry.created_at).all()
+
+
+def get_all_resets():
+    """リセットの記録を全部、古い順に返す"""
+    return Reset.query.order_by(Reset.reset_at).all()
+
+
+def get_all_advices():
+    """もらった助言を全部、古い順に返す"""
+    return Advice.query.order_by(Advice.created_at).all()

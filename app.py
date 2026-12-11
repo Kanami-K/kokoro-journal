@@ -152,6 +152,17 @@ def teachings():
 
     return render_teachings(dict(EMPTY_TEACHING_FORM))
 
+# ===== きろく(段階④-1で追加) =====
+
+@app.route("/records")
+def records():
+    """きろくの画面(GET)"""
+    days = services.build_daily_records(
+        repo.get_all_entries(),
+        repo.get_all_resets(),
+        repo.get_all_advices(),
+    )
+    return render_template("records.html", active="records", days=days)
 
 if __name__ == "__main__":
     app.run(debug=True)

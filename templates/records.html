@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="records-page">
+    <h1 class="page-title">きろく</h1>
+
+    {# 1日ずつカードにする(新しい日が上) #}
+    {% for day in days %}
+    <section class="day-card">
+        <div class="day-head">
+            <h2 class="day-title">{{ day.label }}</h2>
+            <span class="heart-count">
+                気持ち {{ day.entry_count }}つ{% if day.reset_count %}・リセット {{ day.reset_count }}回{% endif %}
+            </span>
+        </div>
+
+        {# day['items'] と書くのは、day.items だと辞書の items() という機能と区別がつかなくなるため #}
+        {% for item in day['items'] %}
+
+            {% if item.kind == 'entry' %}
+            {# 気持ち:時刻・気持ち(グループの色)・ひとこと #}
+            <div class="record-row">
+                <span class="record-time">{{ item.at.strftime('%H:%M') }}</span>
+                <span class="record-mood {{ item.group_key }}">{{ item.mood }}</span>
+                <span class="record-note">{{ item.note }}</span>
+            </div>
+
+            {% elif item.kind == 'reset' %}
+            {# リセット:点線で区切る #}
+            <div class="record-reset">
+                <span class="record-line"></span>
+                ここでリセット({{ item.at.strftime('%H:%M') }})
+                <span class="record-line"></span>
+            </div>
+
+            {% else %}
+            {# 助言 #}
+            <div class="record-advice">
+                <span class="record-advice-label">{{ item.at.strftime('%H:%M') }} の助言(「{{ item.mood_group }}」が多かったとき)</span>
+                <span>{{ item.teaching_name }} ── {{ item.message }}</span>
+            </div>
+            {% endif %}
+
+        {% endfor %}
+    </section>
+    {% else %}
+        <p class="heart-empty">まだ記録がありません。こころのなかに、気持ちを置いてみよう。</p>
+    {% endfor %}
+</div>
+{% endblock %}
