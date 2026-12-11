@@ -1,0 +1,10 @@
+{# 何度も使う部品(マクロ)をまとめたファイル。Javaでいうと、よく使うメソッドをまとめたクラスのようなもの #}
+
+{# 教えの名前に読みがなをふる。読みがなが空なら、名前だけを出す #}
+{% macro ruby_name(name, reading) -%}
+    {%- if reading -%}
+        <ruby>{{ name }}<rt>{{ reading }}</rt></ruby>
+    {%- else -%}
+        {{ name }}
+    {%- endif -%}
+{%- endmacro %}
