@@ -4,7 +4,7 @@
 from datetime import date, datetime
 from types import SimpleNamespace
 
-from services import choose_group, pick_teaching, validate_teaching, format_date_jp, build_daily_records
+from services import choose_group, pick_teaching, validate_teaching, format_date_jp, build_daily_records, validate_entry
 
 
 def first(items):
@@ -68,7 +68,6 @@ def test_区分が一覧にないならエラー():
     assert validate_teaching(form) == "区分を選んでください。"
 
 
-
 # ===== きろく(段階④-1で追加)=====
 
 def test_日付を日本語にする():
@@ -100,26 +99,6 @@ def test_1日の中は最新が上で助言は気持ちの下():
     assert day["entry_count"] == 2
     assert day["reset_count"] == 1
 
-    def test_続けてもらった助言は同じまとまりに入る():
-        teaching = SimpleNamespace(name="無常", message="今の不安も、ずっとは続かない。")
-        entries = [
-            SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 9, 0)),
-            SimpleNamespace(id=2, mood="疲れた", note="", created_at=datetime(2026, 12, 11, 9, 20)),
-        ]
-        advices = [
-            SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 5), mood_group="不安", teaching=teaching),
-            SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 10), mood_group="不安", teaching=teaching),
-            SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 25), mood_group="混乱", teaching=teaching),
-        ]
-
-        day = build_daily_records(entries, [], advices)[0]
-
-        # 新しいまとまり(9:20 疲れた + 9:25 助言)が上、
-        # その下に古いまとまり(9:00 不安 + 9:10 と 9:05 の助言)
-        times = [item["at"].strftime("%H:%M") for item in day["items"]]
-        assert times == ["09:20", "09:25", "09:00", "09:10", "09:05"]
-
-
 
 def test_続けてもらった助言は同じまとまりに入る():
     teaching = SimpleNamespace(name="無常", message="今の不安も、ずっとは続かない。")
@@ -141,7 +120,6 @@ def test_続けてもらった助言は同じまとまりに入る():
     assert times == ["09:20", "09:25", "09:00", "09:10", "09:05"]
 
 
-
 # ===== 同じ時刻の気持ちを1行に(段階④-3で追加)=====
 
 def test_同じ時刻の気持ちは1行にまとめる():
@@ -159,3 +137,28 @@ def test_同じ時刻の気持ちは1行にまとめる():
     assert [e["mood"] for e in day["items"][1]["entries"]] == ["そわそわ", "こわい", "不安"]
     # 気持ちの数は、行の数ではなく、気持ちの数で数える
     assert day["entry_count"] == 4
+
+
+# ===== 編集・削除(段階④-2で追加)=====
+
+def test_気持ちの入力が正しければNone():
+    assert validate_entry("不安", "") is None
+
+
+def test_一覧にない気持ちはエラー():
+    assert validate_entry("ねむい", "") == "気持ちをひとつ選んでください。"
+
+
+def test_ひとことが201文字ならエラー():
+    assert validate_entry("不安", "あ" * 201) == "ひとことは200文字までにしてください。"
+
+
+def test_削除した教えの助言もきろくに出せる():
+    entries = [SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 11, 9, 0))]
+    # teaching=None は「教えが削除されている」状態
+    advices = [SimpleNamespace(created_at=datetime(2026, 12, 11, 9, 5), mood_group="不安", teaching=None)]
+
+    day = build_daily_records(entries, [], advices)[0]
+    advice_item = day["items"][1]   # 気持ちの下に助言
+    assert advice_item["teaching_name"] == "(削除した教え)"
+    assert advice_item["message"] == ""
