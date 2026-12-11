@@ -73,11 +73,10 @@ def format_date_jp(d):
 def build_daily_records(entries, resets, advices):
     """気持ち・リセット・助言を、1日ごとにまとめて返す。
     - 新しい日が上(リストの先頭)
-    - 1日の中は、古い順(最新が上へ)
+    - 1日の中は arrange_day_items のルールで並べる(最新が上、助言は気持ちの下)
     - 日ごとに、気持ちの数とリセットの回数も数える"""
 
     # 3種類の記録を、同じ形の辞書にそろえて1つのリストに入れる
-    # kind で「何の記録か」を見分ける
     items = []
     for entry in entries:
         group = find_group(entry.mood)
@@ -100,10 +99,10 @@ def build_daily_records(entries, resets, advices):
             "message": advice.teaching.message,
         })
 
-    # 時刻の新しい順に並べる(reverse=True で逆順。Javaの Comparator.reversed() と同じ)
-    items.sort(key=lambda item: item["at"], reverse=True)
+    # まず、起きた順番(古い順)に並べる。まとまりを作るには、起きた順に見ていく必要があるため
+    items.sort(key=lambda item: item["at"])
 
-    # 日付ごとに分ける。辞書は入れた順番を覚えているので、新しい日からから順に入る
+    # 日付ごとに分ける(古い日から順に入る)
     days = {}
     for item in items:
         d = item["at"].date()
@@ -116,5 +115,52 @@ def build_daily_records(entries, resets, advices):
         elif item["kind"] == "reset":
             day["reset_count"] += 1
 
-    # 最初から新しい順に入れているので、そのまま返せば新しい日が上になる
-    return list(days.values())
+    # 1日ずつ、画面に出す順番に並べかえる
+    for day in days.values():
+        day["items"] = arrange_day_items(day["items"])
+
+    # 新しい日が上に来るように、逆の順番にして返す
+    return list(reversed(list(days.values())))
+
+
+def arrange_day_items(day_items):
+    """1日の記録(古い順)を、画面に出す順番に並べかえる。
+    - 気持ちと、そのあとにもらった助言を1つのまとまりにする
+    - 助言のあとに新しい気持ちを置いたら、そこから次のまとまり
+    - リセットは、それだけで1つの区切りにする
+    - まとまりは新しい順。まとまりの中は、気持ち(新しい順)の下に助言(新しい順)"""
+    chunks = []                                  # まとまりのリスト(古い順)
+    current = {"entries": [], "advices": []}     # 今作っているまとまり
+
+    for item in day_items:
+        if item["kind"] == "entry":
+            # 助言をもらったあとに新しい気持ちが来たら、今のまとまりを閉じて、次のまとまりへ
+            if current["advices"]:
+                chunks.append(current)
+                current = {"entries": [], "advices": []}
+            current["entries"].append(item)
+
+        elif item["kind"] == "advice":
+            # 助言は、今のまとまりに入れる(続けてもらった助言も、同じまとまりに入る)
+            current["advices"].append(item)
+
+        else:
+            # リセット:今のまとまりを閉じて、リセットだけの区切りを入れる
+            if current["entries"] or current["advices"]:
+                chunks.append(current)
+            chunks.append({"reset": item})
+            current = {"entries": [], "advices": []}
+
+    # 最後のまとまりも忘れずに入れる
+    if current["entries"] or current["advices"]:
+        chunks.append(current)
+
+    # 新しいまとまりから順に、画面に出す順番で1つのリストにする
+    arranged = []
+    for chunk in reversed(chunks):
+        if "reset" in chunk:
+            arranged.append(chunk["reset"])
+        else:
+            arranged.extend(reversed(chunk["entries"]))   # 気持ち(新しい順)
+            arranged.extend(reversed(chunk["advices"]))   # その下に助言(新しい順)
+    return arranged
