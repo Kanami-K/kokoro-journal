@@ -29,6 +29,10 @@
                     </form>
                 </span>
             </div>
+            {# 合う気持ちが決まっている教えだけ、気持ちを表示する #}
+            {% if t.mood_list %}
+                <p class="teaching-moods">合う気持ち:{{ t.mood_list|join('・') }}</p>
+            {% endif %}
             <p class="teaching-message">{{ t.message }}</p>
             {% if t.source %}
                 <p class="teaching-source">出典:{{ t.source }}</p>

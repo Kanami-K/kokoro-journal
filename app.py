@@ -12,7 +12,7 @@ db.init_app(app)
 
 with app.app_context():
     db.create_all()               # テーブルがなければ作る
-    repo.ensure_reading_column()  # 前から使っているデータベースに「読みがな」の列を足す
+    repo.ensure_teaching_columns()  # 前から使っているデータベースに「読みがな」「合う気持ち」の列を足す
 
 
 # ===== こころのなか =====
@@ -78,12 +78,16 @@ def advice():
     if group_name is None:
         return render_index(error="まず、今の気持ちを置いてみよう。")
 
+    # グループの中で、いちばん多い気持ち(例:悲しみのグループの中の「悲しい」)
+    mood = services.choose_mood(moods, group_name)
+
     # 「ほかの教えも見る」から来たときは、今表示している教えの番号が送られてくる
     exclude_id = request.form.get("exclude_id", type=int)
 
     teaching = services.pick_teaching(
         repo.get_teachings_by_group(group_name),
         repo.get_all_teachings(),
+        mood=mood,
         exclude_id=exclude_id,
     )
     if teaching is None:
@@ -168,6 +172,7 @@ EMPTY_TEACHING_FORM = {
     "mood_group": MOOD_GROUPS[0]["name"],
     "kind": KINDS[0],
     "source": "",
+    "moods": [],
 }
 
 
@@ -180,6 +185,8 @@ def read_teaching_form():
         "mood_group": request.form.get("mood_group", ""),
         "kind": request.form.get("kind", ""),
         "source": request.form.get("source", "").strip(),
+        # チェックボックスは、✓をつけたものが全部送られてくるので getlist でリストとして受け取る
+        "moods": request.form.getlist("moods"),
     }
 
 
@@ -240,6 +247,7 @@ def edit_teaching(teaching_id):
         "mood_group": teaching.mood_group,
         "kind": teaching.kind,
         "source": teaching.source,
+        "moods": teaching.mood_list,
     }
     return render_teaching_edit(teaching, form)
 

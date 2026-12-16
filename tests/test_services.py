@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from services import (
     heart_size_class,
     choose_group,
+    choose_mood,
     pick_teaching,
     validate_entry,
     validate_teaching,
@@ -21,9 +22,9 @@ def first(items):
     return items[0]
 
 
-def teaching(id, name="無常", reading="むじょう", message="今の不安も、ずっとは続かない。"):
-    """テスト用の教えを作る"""
-    return SimpleNamespace(id=id, name=name, reading=reading, message=message)
+def teaching(id, name="無常", reading="むじょう", message="今の不安も、ずっとは続かない。", moods=()):
+    """テスト用の教えを作る。moods:特に合う気持ち(なければグループ全体の教え)"""
+    return SimpleNamespace(id=id, name=name, reading=reading, message=message, mood_list=list(moods))
 
 
 def entry(id, mood, hour, minute, second=0, note=""):
@@ -44,6 +45,7 @@ VALID_FORM = {
     "mood_group": "不安",
     "kind": "初期仏教",
     "source": "",
+    "moods": ["不安"],
 }
 
 
@@ -70,7 +72,33 @@ def test_いちばん多いグループを選ぶ():
 
 def test_同じ数なら新しい気持ちのグループを選ぶ():
     # 不安1つ、怒り1つ → 新しい方(怒り)
-    assert choose_group(["心配", "もやもや"]) == "怒り"
+    assert choose_group(["心配", "イライラ"]) == "怒り"
+
+
+def test_もやもやは混乱で焦りは不安():
+    # 12/16 のなかま分けの見直し
+    assert choose_group(["もやもや"]) == "混乱"
+    assert choose_group(["焦り"]) == "不安"
+
+
+def test_疲れのグループ():
+    # 疲れた・しんどい は、新しく作った「疲れ」のグループ
+    assert choose_group(["疲れた", "しんどい", "不安"]) == "疲れ"
+
+
+# ===== choose_mood(グループの中で、いちばん多い気持ちを選ぶ)=====
+
+def test_グループの中でいちばん多い気持ちを選ぶ():
+    # 悲しみのグループ:悲しい2つ、さみしい1つ → 悲しい(ほかのグループの「くやしい」は数えない)
+    assert choose_mood(["悲しい", "くやしい", "さみしい", "悲しい"], "悲しみ") == "悲しい"
+
+
+def test_グループの中で同じ数なら新しい気持ち():
+    assert choose_mood(["悲しい", "さみしい"], "悲しみ") == "さみしい"
+
+
+def test_グループの気持ちがなければNone():
+    assert choose_mood(["イライラ"], "悲しみ") is None
 
 
 def test_気持ちがないときはNone():
@@ -110,6 +138,30 @@ def test_教えが1つしかなければ同じ教えでも選ぶ():
     assert pick_teaching([mujo], [mujo], chooser=first, exclude_id=1) is mujo
 
 
+def test_気持ちに合う教えを先に選ぶ():
+    # 悲しみのグループ:全体の教え(仏性)より、「悲しい」に合う芥子の実を選ぶ
+    bussho = teaching(1, "一切衆生悉有仏性")
+    keshi = teaching(2, "芥子の実", moods=["悲しい"])
+    sabishii = teaching(3, "愛別離苦", moods=["さみしい"])
+    group = [bussho, keshi, sabishii]
+    assert pick_teaching(group, group, mood="悲しい", chooser=first) is keshi
+
+
+def test_気持ちに合う教えがなければグループ全体から選ぶ():
+    bussho = teaching(1, "一切衆生悉有仏性")
+    sabishii = teaching(3, "愛別離苦", moods=["さみしい"])
+    group = [bussho, sabishii]
+    assert pick_teaching(group, group, mood="むなしい", chooser=first) is bussho
+
+
+def test_ほかの教えも見るで気持ちに合う教えが今の教えだけならグループから選ぶ():
+    keshi = teaching(2, "芥子の実", moods=["悲しい"])
+    bussho = teaching(1, "一切衆生悉有仏性")
+    group = [keshi, bussho]
+    # 今の教え(芥子の実)を除くと、気持ちに合う教えはもうない → グループの「仏性」
+    assert pick_teaching(group, group, mood="悲しい", chooser=first, exclude_id=2) is bussho
+
+
 # ===== validate_entry(気持ちの入力チェック)=====
 
 def test_気持ちの入力が正しければNone():
@@ -147,6 +199,17 @@ def test_読みがなが41文字ならエラー():
 def test_区分が一覧にないならエラー():
     form = dict(VALID_FORM, kind="その他")
     assert validate_teaching(form) == "区分を選んでください。"
+
+
+def test_合う気持ちがなくてもOK():
+    form = dict(VALID_FORM, moods=[])
+    assert validate_teaching(form) is None
+
+
+def test_合う気持ちがほかのグループならエラー():
+    # グループは「不安」なのに、悲しみの「悲しい」を選んだ
+    form = dict(VALID_FORM, moods=["悲しい"])
+    assert validate_teaching(form) == "合う気持ちは、「不安」のグループの気持ちから選んでください。"
 
 
 # ===== きろく =====

@@ -8,15 +8,19 @@ from models import db, Entry, Reset, Teaching, Advice
 
 # ===== テーブルの準備 =====
 
-def ensure_reading_column():
-    """teachings テーブルに reading(読みがな)の列がなければ、足す。
+def ensure_teaching_columns():
+    """teachings テーブルに、あとから足した列がなければ、足す。
+    - reading(読みがな):12/11 に追加
+    - moods(合う気持ち):12/16 に追加
     db.create_all() は「テーブルがないときに作る」だけで、あとから列を足してはくれない。
     そのため、前から使っているデータベースには、ここで列を足す(今あるデータは消えない)。
     Spring Boot の ddl-auto=update が自動でやってくれていたことを、自分で書いているイメージ"""
     columns = [column["name"] for column in inspect(db.engine).get_columns("teachings")]
     if "reading" not in columns:
         db.session.execute(text("ALTER TABLE teachings ADD COLUMN reading VARCHAR(40) NOT NULL DEFAULT ''"))
-        db.session.commit()
+    if "moods" not in columns:
+        db.session.execute(text("ALTER TABLE teachings ADD COLUMN moods VARCHAR(100) NOT NULL DEFAULT ''"))
+    db.session.commit()
 
 
 # ===== 気持ち・リセット =====
@@ -106,6 +110,7 @@ def add_teaching(form):
         mood_group=form["mood_group"],
         kind=form["kind"],
         source=form["source"],
+        moods=",".join(form["moods"]),   # リスト → "悲しい,さみしい" のような1つの文字にする
     ))
     db.session.commit()
 
@@ -118,6 +123,7 @@ def update_teaching(teaching, form):
     teaching.mood_group = form["mood_group"]
     teaching.kind = form["kind"]
     teaching.source = form["source"]
+    teaching.moods = ",".join(form["moods"])
     db.session.commit()
 
 

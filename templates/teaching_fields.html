@@ -23,6 +23,24 @@
     </select>
 </div>
 
+{# 合う気持ち:チェックボックスなので、いくつでも選べる。選ばなければ「グループ全体の教え」になる
+   見た目は「今の気持ち」の画面の気持ちボタンと同じ部品(mood-radio / mood-chip)を使っている #}
+<fieldset class="field mood-checks">
+    <legend>特に合う気持ち(なくてもOK・選んだグループの気持ちだけ)</legend>
+    <p class="field-hint">選ばないと、グループのどの気持ちにも出る教えになります。</p>
+    {% for g in mood_groups %}
+    <div class="mood-row">
+        <span class="group-name {{ g.key }}">{{ g.name }}</span>
+        {% for mood in g.moods %}
+        <input type="checkbox" name="moods" value="{{ mood }}"
+               id="t-mood-{{ g.key }}-{{ loop.index }}" class="mood-radio"
+               {{ 'checked' if mood in form.moods }}>
+        <label for="t-mood-{{ g.key }}-{{ loop.index }}" class="mood-chip {{ g.key }}">{{ mood }}</label>
+        {% endfor %}
+    </div>
+    {% endfor %}
+</fieldset>
+
 <div class="field">
     <label for="t-kind">区分</label>
     <select id="t-kind" name="kind">

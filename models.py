@@ -41,6 +41,15 @@ class Teaching(db.Model):
     kind = db.Column(db.String(10), nullable=False)
     # 出典(なくてもよい)
     source = db.Column(db.String(50), nullable=False, default="")
+    # 特に合う気持ち(例:"悲しい,さみしい")。カンマで区切って1つの文字にして保存する
+    # 空のときは「グループ全体の教え」として、そのグループのどの気持ちにも出る
+    moods = db.Column(db.String(100), nullable=False, default="")
+
+    @property
+    def mood_list(self):
+        """合う気持ちを、リストにして返す(例:["悲しい", "さみしい"])。
+        @property をつけると、teaching.mood_list のように()なしで使える(Javaのgetterのようなもの)"""
+        return [mood for mood in self.moods.split(",") if mood]
 
 
 class Advice(db.Model):

@@ -46,20 +46,53 @@ def choose_group(moods):
             return name
 
 
-def pick_teaching(group_teachings, all_teachings, chooser=random.choice, exclude_id=None):
-    """教えを1つ選んで返す。
-    - そのグループの教えがあれば、その中からランダムに1つ
-    - なければ、全部の教えの中からランダムに1つ
-    - 教えが1つもなければ None
-    - exclude_id があれば、その教えはなるべく選ばない(「ほかの教えも見る」で同じものが出ないように)。
-      ただし、候補がその教えしかないときは、それを選ぶ
-    chooser はテストのときに「いつも最初を選ぶ」関数に差しかえるためのもの"""
-    candidates = group_teachings if group_teachings else all_teachings
-    if not candidates:
+def choose_mood(moods, group_name):
+    """こころのなかの気持ちのリスト(古い順)から、決まったグループの中で、いちばん多い気持ちを返す。
+    同じ数の気持ちがあれば、いちばん新しい気持ちにする(choose_group と同じルール)。
+    例:["悲しい", "くやしい", "さみしい", "悲しい"] と "悲しみ" → "悲しい"
+    そのグループの気持ちが1つもなければ None を返す。"""
+    group = find_group_by_name(group_name)
+    if group is None:
         return None
 
-    others = [t for t in candidates if t.id != exclude_id]
-    return chooser(others if others else candidates)
+    in_group = [mood for mood in moods if mood in group["moods"]]
+    if not in_group:
+        return None
+
+    counts = Counter(in_group)
+    max_count = max(counts.values())
+    for mood in reversed(in_group):
+        if counts[mood] == max_count:
+            return mood
+
+
+def pick_teaching(group_teachings, all_teachings, mood=None, chooser=random.choice, exclude_id=None):
+    """教えを1つ選んで返す。近いものから順に探す。
+    1. そのグループの教えの中で、その気持ち(mood)に合う教え(例:「悲しい」→ 芥子の実)
+    2. なければ、そのグループの教え全部(合う気持ちが決まっていない教えも入る)
+    3. グループの教えが1つもなければ、全部の教え
+    - 教えが1つもなければ None
+    - exclude_id があれば、その教えはなるべく選ばない(「ほかの教えも見る」で同じものが出ないように)。
+      気持ちに合う教えが今の教えしかないときは、グループの教えから選ぶ。
+      それでも今の教えしかないときは、それを選ぶ
+    chooser はテストのときに「いつも最初を選ぶ」関数に差しかえるためのもの"""
+    if group_teachings:
+        matched = [t for t in group_teachings if mood in t.mood_list]
+        steps = [matched, group_teachings]   # 1 → 2 の順に探す
+    else:
+        steps = [all_teachings]              # 3
+
+    # 今の教えを除いて、近い順に探す
+    for candidates in steps:
+        others = [t for t in candidates if t.id != exclude_id]
+        if others:
+            return chooser(others)
+
+    # 今の教えしか残っていなければ、それを選ぶ(何も出ないよりよいため)
+    for candidates in steps:
+        if candidates:
+            return chooser(candidates)
+    return None
 
 
 # ===== 入力チェック =====
@@ -95,6 +128,11 @@ def validate_teaching(form, other_names=()):
         return "区分を選んでください。"
     if len(form["source"]) > 50:
         return "出典は50文字までにしてください。"
+    # 合う気持ちは、選んだグループの気持ちだけ(例:グループ「不安」なのに「悲しい」は×)
+    group = find_group_by_name(form["mood_group"])
+    for mood in form["moods"]:
+        if mood not in group["moods"]:
+            return f"合う気持ちは、「{group['name']}」のグループの気持ちから選んでください。"
     return None
 
 

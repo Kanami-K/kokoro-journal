@@ -13,6 +13,7 @@ body {
 .anger    { --ink: #6A3D2E; --line: #EBD6CE; --soft: #F3E1DA; --label: #A15C45; }
 .sad      { --ink: #433B6A; --line: #DEDAEE; --soft: #E6E2F2; --label: #6A5E9A; }
 .confused { --ink: #5A4A1F; --line: #EADFC2; --soft: #F1E8CF; --label: #8A7232; }
+.tired    { --ink: #4A4540; --line: #E2DCD3; --soft: #ECE7DF; --label: #7A7064; }  /* 疲れ(12/16 追加) */
 .calm     { --ink: #2F5240; --line: #D3E5D8; --soft: #DCEBE0; --label: #4E7A5E; }
 
 /* ===== 上のヘッダー ===== */
@@ -271,6 +272,12 @@ body {
 .kind-text { font-size: 12px; color: #6B645C; }
 .teaching-message { margin: 0; font-size: 14px; line-height: 1.7; color: #4A4540; }
 .teaching-source { margin: 0; font-size: 12px; color: #6B645C; }
+.teaching-moods { margin: 0; font-size: 13px; color: #4A4540; }
+
+/* 教えのフォームの「特に合う気持ち」(チェックボックス) */
+.mood-checks { border: none; margin: 0; padding: 0; gap: 10px; }
+.mood-checks legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 500; }
+.field-hint { margin: 0; font-size: 12px; color: #6B645C; }
 
 .teaching-form { flex: 2 1 340px; }
 .form-title { margin: 0 0 14px; font-size: 20px; }
