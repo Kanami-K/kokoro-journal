@@ -28,6 +28,7 @@ body {
     border-bottom: 1px solid #E4DDD1;
 }
 .app-name { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.04em; }
+.app-sub { margin-left: 12px; font-size: 13px; font-weight: 500; color: #6B645C; letter-spacing: 0.02em; }  /* 副題 */
 .nav { display: flex; gap: 8px; }
 .nav a {
     padding: 10px 18px;
@@ -489,3 +490,52 @@ rt {
     overflow-wrap: anywhere;   /* 「ぐちゃぐちゃ」のような長い気持ちは、泡の中で折り返す */
 }
 .heart-crowded .bubble-delete { width: 20px; height: 20px; font-size: 12px; }
+
+/* ===== 12/16 追加:もっと泡っぽく(シャボン玉のような見た目) =====
+   前はボールのように中まで色がついていたので、次のように変えた
+   - 中はほとんど透明。色はふちに近いほど濃くする(本物の泡は、ふちだけ色が見える)
+   - ふちに、虹色のうすい光(シャボン玉の虹色)
+   - 左上に、カーブした白い光。右下に小さな光
+   color-mix(in srgb, 色 40%, transparent) は「その色を40%だけの濃さにする」という書き方 */
+.bubble {
+    background:
+        radial-gradient(circle at 70% 76%, rgba(255, 255, 255, 0.8) 0 3%, rgba(255, 255, 255, 0) 8%),   /* 右下の小さな光 */
+        radial-gradient(circle at 50% 50%,
+            color-mix(in srgb, var(--soft) 35%, transparent) 0 50%,           /* 中はうすい色(白い光が見えるように) */
+            color-mix(in srgb, var(--soft) 80%, transparent) 74%,             /* ふちに近づくと色が出る */
+            color-mix(in srgb, var(--label) 45%, transparent) 100%);          /* いちばん外が少し濃い */
+    border: 1px solid color-mix(in srgb, var(--label) 30%, transparent);
+    box-sizing: border-box;   /* ふちの線をつけても、泡の大きさが変わらないように */
+    box-shadow:
+        inset 0 0 12px color-mix(in srgb, var(--label) 18%, transparent),     /* 内側のうすい色 */
+        0 6px 14px rgba(60, 50, 40, 0.06);                                    /* 外側のうすい影 */
+}
+/* 虹色のふち:虹のグラデーションを作り、mask で「ふちの輪」の部分だけ見せる */
+.bubble::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 210deg,
+        rgba(255, 160, 195, 0.6), rgba(160, 200, 255, 0.6), rgba(170, 240, 210, 0.6),
+        rgba(255, 232, 160, 0.6), rgba(255, 160, 195, 0.6));
+    -webkit-mask: radial-gradient(circle, transparent 64%, #000 74%, #000 100%);
+    mask: radial-gradient(circle, transparent 64%, #000 74%, #000 100%);
+    pointer-events: none;   /* クリックのじゃまをしない */
+}
+/* 左上のカーブした白い光 */
+.bubble::after {
+    content: "";
+    position: absolute;
+    top: 11%;
+    left: 15%;
+    width: 38%;
+    height: 30%;
+    border-radius: 50%;
+    border-top: 4px solid #FFFFFF;
+    transform: rotate(-35deg);
+    pointer-events: none;
+}
+/* 文字と × ボタンは、光や虹色より前に出す */
+.bubble-text, .bubble-delete-form { position: relative; z-index: 1; }
+.bubble-delete-form { position: absolute; }
