@@ -154,6 +154,15 @@ def test_気持ちに合う教えがなければグループ全体から選ぶ()
     assert pick_teaching(group, group, mood="むなしい", chooser=first) is bussho
 
 
+def test_ほかのグループの教えでも気持ちに合えば選ぶ():
+    # 少欲知足は「疲れ」のグループだけど、「焦り」にも合う → 不安のグループの「焦り」で出る
+    mujo = teaching(1, "無常", moods=["不安"])
+    shoyoku = teaching(5, "少欲知足", moods=["疲れた", "焦り", "感謝"])
+    group = [mujo]                 # 不安のグループの教え
+    everything = [mujo, shoyoku]   # 全部の教え
+    assert pick_teaching(group, everything, mood="焦り", chooser=first) is shoyoku
+
+
 def test_ほかの教えも見るで気持ちに合う教えが今の教えだけならグループから選ぶ():
     keshi = teaching(2, "芥子の実", moods=["悲しい"])
     bussho = teaching(1, "一切衆生悉有仏性")
@@ -206,10 +215,15 @@ def test_合う気持ちがなくてもOK():
     assert validate_teaching(form) is None
 
 
-def test_合う気持ちがほかのグループならエラー():
-    # グループは「不安」なのに、悲しみの「悲しい」を選んだ
-    form = dict(VALID_FORM, moods=["悲しい"])
-    assert validate_teaching(form) == "合う気持ちは、「不安」のグループの気持ちから選んでください。"
+def test_合う気持ちはほかのグループの気持ちでもOK():
+    # グループは「不安」でも、悲しみの「悲しい」を選べる(12/18 から)
+    form = dict(VALID_FORM, moods=["焦り", "悲しい", "感謝"])
+    assert validate_teaching(form) is None
+
+
+def test_合う気持ちが一覧にないならエラー():
+    form = dict(VALID_FORM, moods=["ねむい"])
+    assert validate_teaching(form) == "合う気持ちは、一覧の中から選んでください。"
 
 
 # ===== きろく =====

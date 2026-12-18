@@ -15,7 +15,7 @@
 </div>
 
 <div class="field">
-    <label for="t-group">合う気持ちのグループ</label>
+    <label for="t-group">いちばん近いグループ</label>
     <select id="t-group" name="mood_group">
         {% for g in mood_groups %}
         <option value="{{ g.name }}" {{ 'selected' if form.mood_group == g.name }}>{{ g.name }}</option>
@@ -23,11 +23,11 @@
     </select>
 </div>
 
-{# 合う気持ち:チェックボックスなので、いくつでも選べる。選ばなければ「グループ全体の教え」になる
+{# 合う気持ち:チェックボックスなので、いくつでも、どのグループからでも選べる。選ばなければ「グループ全体の教え」になる
    見た目は「今の気持ち」の画面の気持ちボタンと同じ部品(mood-radio / mood-chip)を使っている #}
 <fieldset class="field mood-checks">
-    <legend>特に合う気持ち(なくてもOK・選んだグループの気持ちだけ)</legend>
-    <p class="field-hint">選ばないと、グループのどの気持ちにも出る教えになります。</p>
+    <legend>特に合う気持ち(いくつでも・ほかのグループの気持ちもOK)</legend>
+    <p class="field-hint">選んだ気持ちが多いときに出ます。何も選ばないと、上のグループのどの気持ちにも出る教えになります。</p>
     {% for g in mood_groups %}
     <div class="mood-row">
         <span class="group-name {{ g.key }}">{{ g.name }}</span>

@@ -68,19 +68,18 @@ def choose_mood(moods, group_name):
 
 def pick_teaching(group_teachings, all_teachings, mood=None, chooser=random.choice, exclude_id=None):
     """教えを1つ選んで返す。近いものから順に探す。
-    1. そのグループの教えの中で、その気持ち(mood)に合う教え(例:「悲しい」→ 芥子の実)
-    2. なければ、そのグループの教え全部(合う気持ちが決まっていない教えも入る)
+    1. 全部の教えの中で、その気持ち(mood)に合う教え(例:「悲しい」→ 芥子の実)
+       12/18 から、教えはグループをこえて合う気持ちを持てる(例:少欲知足 → 疲れた・焦り・感謝 など)
+       そのため、ここはグループにしぼらず、全部の教えから探す
+    2. なければ、そのグループの教え全部
     3. グループの教えが1つもなければ、全部の教え
     - 教えが1つもなければ None
     - exclude_id があれば、その教えはなるべく選ばない(「ほかの教えも見る」で同じものが出ないように)。
       気持ちに合う教えが今の教えしかないときは、グループの教えから選ぶ。
       それでも今の教えしかないときは、それを選ぶ
     chooser はテストのときに「いつも最初を選ぶ」関数に差しかえるためのもの"""
-    if group_teachings:
-        matched = [t for t in group_teachings if mood in t.mood_list]
-        steps = [matched, group_teachings]   # 1 → 2 の順に探す
-    else:
-        steps = [all_teachings]              # 3
+    matched = [t for t in all_teachings if mood in t.mood_list] if mood else []
+    steps = [matched, group_teachings if group_teachings else all_teachings]   # 1 → 2(または3)の順に探す
 
     # 今の教えを除いて、近い順に探す
     for candidates in steps:
@@ -128,11 +127,10 @@ def validate_teaching(form, other_names=()):
         return "区分を選んでください。"
     if len(form["source"]) > 50:
         return "出典は50文字までにしてください。"
-    # 合う気持ちは、選んだグループの気持ちだけ(例:グループ「不安」なのに「悲しい」は×)
-    group = find_group_by_name(form["mood_group"])
+    # 合う気持ちは、どのグループの気持ちでも選べる(12/18 から)。21種類の中にあるものだけOK
     for mood in form["moods"]:
-        if mood not in group["moods"]:
-            return f"合う気持ちは、「{group['name']}」のグループの気持ちから選んでください。"
+        if find_group(mood) is None:
+            return "合う気持ちは、一覧の中から選んでください。"
     return None
 
 
