@@ -1,19 +1,79 @@
-from flask import Flask, render_template, request, redirect, url_for
+import os
+import secrets
+from contextlib import contextmanager
 from datetime import datetime
+
+from flask import Flask, render_template, request, redirect, url_for
 
 from moods import MOOD_GROUPS, KINDS, GROUP_KEYS, find_group
 from models import db
 import db as repo   # データの読み書き(Repository)
 import services     # アプリのルール(Service)
+from seed import run_seed   # 教えの原本(起動するたびに、データベースの教えを原本に合わせる)
+
+try:
+    import fcntl    # ファイルに「使用中」の札をかける部品。Linux(サーバー)にだけある
+except ImportError:
+    fcntl = None    # Windows(自分のPC)にはないので、札なしで進める
 
 app = Flask(__name__)
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///journal.db"
+
+
+# ===== 設定 =====
+# instance フォルダ:app.py と同じ場所にできる、そのPC(サーバー)だけのファイル置き場。
+#   データベースと秘密の鍵をここに置く。GitHubにもzipにも入れない(.gitignore で除外している)
+#   サーバーには自分のPCのファイルが届かないので、サーバーのデータは上書きされずに残る
+os.makedirs(app.instance_path, exist_ok=True)
+
+
+def load_secret_key():
+    """ログインの情報を守るための「秘密の鍵」を返す。
+    初めて起動したときに作ってファイルに保存し、次からはそのファイルを読む。
+    コードに直接書くと、GitHubで誰でも見られてしまうため、こうしている"""
+    path = os.path.join(app.instance_path, "secret_key.txt")
+    try:
+        # "x":ファイルがまだないときだけ作る。同時に2つ起動しても、作れるのは1つだけ
+        with open(path, "x", encoding="utf-8") as f:
+            f.write(secrets.token_hex(32))   # 予想できない64文字の鍵
+    except FileExistsError:
+        pass   # もうある(2回目からの起動)
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+@contextmanager
+def startup_lock():
+    """起動の準備(テーブル作り・教えの登録)を、1つずつ順番にするための札。
+    サーバーでは、アプリが同時に何個か起動することがある。
+    同時にテーブルを作ったり教えを足したりすると、エラーや二重登録になるので、順番待ちにする"""
+    if fcntl is None:
+        yield
+        return
+    with open(os.path.join(app.instance_path, "startup.lock"), "w") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)   # 札がかかっていたら、外れるまで待つ
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)   # 札を外す
+
+
+app.config["SECRET_KEY"] = load_secret_key()
+# データベースは instance フォルダの journal.db(これまでと同じ場所なので、今のデータはそのまま使える)
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(app.instance_path, "journal.db")
 db.init_app(app)
 
-with app.app_context():
+with app.app_context(), startup_lock():
     db.create_all()               # テーブルがなければ作る
     repo.ensure_teaching_columns()  # 前から使っているデータベースに「読みがな」「合う気持ち」の列を足す
-
+    # 教えを原本(seed.py)に合わせる。サーバーでは python seed.py を打てないので、起動のたびに自動でする
+    # (python seed.py --dry-run でお試しするときは、ここは飛ばす)
+    if os.environ.get("UTAKATA_SKIP_SEED") != "1":
+        try:
+            run_seed()
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
 
 # ===== こころのなか =====
 
@@ -260,4 +320,7 @@ def delete_teaching(teaching_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    # 自分のPCで python app.py と打ったときだけ、ここを通る
+    # (サーバーでは gunicorn が app を読み込んで動かすので、ここは通らない)
+    # debug(エラーの詳しい表示・自動再読み込み)は、環境変数 UTAKATA_DEBUG が 1 のときだけ ON にする
+    app.run(debug=os.environ.get("UTAKATA_DEBUG") == "1")

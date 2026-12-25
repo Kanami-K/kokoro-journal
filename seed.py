@@ -21,9 +21,9 @@
 #       ふつう漢字で書く言葉(優しい・周り・誰か・一つ など)は漢字にした
 #       教えを4つ追加(少欲知足・和顔愛語・一隅を照らす・放下著)。合う気持ちはグループをこえて選べる
 #       三教・即身成仏は外した。一切衆生悉有仏性 →「仏性」に名前を変えた
+import os
 import sys
 
-from app import app
 from models import db, Teaching
 
 SAMPLE_TEACHINGS = [
@@ -384,6 +384,12 @@ def run_seed():
 if __name__ == "__main__":
     # python seed.py --dry-run と打つと、データベースは変えずに「何が変わるか」の数だけ表示する
     dry_run = "--dry-run" in sys.argv
+
+    # app.py は起動のときに教えを原本に合わせるので、ここで実行するときは、その自動の分を飛ばしてもらう
+    # (飛ばさないと、先に合わせ終わってしまい、お試しでいつも「0個」になるため)
+    os.environ["UTAKATA_SKIP_SEED"] = "1"
+    # ここで app を読み込む。ファイルの先頭で読み込むと、app.py と seed.py がお互いを読み込み合ってしまう
+    from app import app
 
     with app.app_context():
         try:
