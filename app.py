@@ -5,7 +5,7 @@ from datetime import datetime
 
 from flask import Flask, render_template, request, redirect, url_for
 
-from moods import MOOD_GROUPS, KINDS, GROUP_KEYS, find_group
+from moods import MOOD_GROUPS, GROUP_KEYS, find_group
 from models import db
 import db as repo   # データの読み書き(Repository)
 import services     # アプリのルール(Service)
@@ -224,101 +224,19 @@ def delete_entry(entry_id):
 
 
 # ===== 教え =====
+# 12/25 共通の教えの原本は seed.py にした(教えを直すときは seed.py を直して、再デプロイする)。
+#   そのため、この画面は「一覧を見るだけ」にして、追加・編集・削除はなくした。
+#   (ログインができたら、アカウントごとの「自分の教え」を登録できるようにする予定)
 
-EMPTY_TEACHING_FORM = {
-    "name": "",
-    "reading": "",
-    "message": "",
-    "mood_group": MOOD_GROUPS[0]["name"],
-    "kind": KINDS[0],
-    "source": "",
-    "moods": [],
-}
-
-
-def read_teaching_form():
-    """送られてきた教えのフォームの値を、辞書にまとめる(登録と編集で共通)"""
-    return {
-        "name": request.form.get("name", "").strip(),
-        "reading": request.form.get("reading", "").strip(),
-        "message": request.form.get("message", "").strip(),
-        "mood_group": request.form.get("mood_group", ""),
-        "kind": request.form.get("kind", ""),
-        "source": request.form.get("source", "").strip(),
-        # チェックボックスは、✓をつけたものが全部送られてくるので getlist でリストとして受け取る
-        "moods": request.form.getlist("moods"),
-    }
-
-
-def render_teachings(form, error=None):
-    """教えの画面を表示する"""
+@app.route("/teachings")
+def teachings():
+    """教えの一覧を表示する(見るだけ)"""
     return render_template(
         "teachings.html",
         active="teachings",
         teachings=repo.get_all_teachings(),
-        mood_groups=MOOD_GROUPS,
-        kinds=KINDS,
         group_keys=GROUP_KEYS,
-        form=form,
-        error=error,
     )
-
-
-def render_teaching_edit(teaching, form, error=None):
-    """教えの編集画面を表示する"""
-    return render_template(
-        "teaching_edit.html", active="teachings",
-        teaching=teaching, form=form, mood_groups=MOOD_GROUPS, kinds=KINDS, error=error,
-    )
-
-
-@app.route("/teachings", methods=["GET", "POST"])
-def teachings():
-    """GET:教えの一覧と登録フォーム / POST:教えを登録する"""
-    if request.method == "POST":
-        form = read_teaching_form()
-        error = services.validate_teaching(form, repo.get_teaching_names())
-        if error:
-            return render_teachings(form, error)
-        repo.add_teaching(form)
-        return redirect(url_for("teachings"))
-
-    return render_teachings(dict(EMPTY_TEACHING_FORM))
-
-
-@app.route("/teachings/<int:teaching_id>/edit", methods=["GET", "POST"])
-def edit_teaching(teaching_id):
-    """GET:教えの編集画面 / POST:教えを書きかえる"""
-    teaching = repo.get_teaching(teaching_id)
-
-    if request.method == "POST":
-        form = read_teaching_form()
-        # 自分自身の名前は「かぶり」に数えない
-        error = services.validate_teaching(form, repo.get_teaching_names(exclude_id=teaching.id))
-        if error:
-            return render_teaching_edit(teaching, form, error)
-        repo.update_teaching(teaching, form)
-        return redirect(url_for("teachings"))
-
-    form = {
-        "name": teaching.name,
-        "reading": teaching.reading,
-        "message": teaching.message,
-        "mood_group": teaching.mood_group,
-        "kind": teaching.kind,
-        "source": teaching.source,
-        "moods": teaching.mood_list,
-    }
-    return render_teaching_edit(teaching, form)
-
-
-@app.route("/teachings/<int:teaching_id>/delete", methods=["POST"])
-def delete_teaching(teaching_id):
-    """教えを削除する(POST)"""
-    repo.delete_teaching(repo.get_teaching(teaching_id))
-    return redirect(url_for("teachings"))
-
-
 if __name__ == "__main__":
     # 自分のPCで python app.py と打ったときだけ、ここを通る
     # (サーバーでは gunicorn が app を読み込んで動かすので、ここは通らない)

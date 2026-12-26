@@ -3,60 +3,33 @@
 {% block content %}
 {% from "macros.html" import ruby_name %}
 
-<div class="columns">
+{# 12/25 見るだけの画面にした(追加・編集・削除はなし)。教えの原本は seed.py #}
+<section class="teaching-list">
+    <div class="heart-head">
+        <h1 class="page-title">教えの一覧</h1>
+        <span class="heart-count">{{ teachings|length }}つ</span>
+    </div>
+    {# 注意書き:どうやって選んだ教えなのか #}
+    <p class="lead">ここにあるのは、みんなに共通の教えです。AIに原文と出典を調べてもらい、別のAIでも確かめたうえで、作者が選びました。</p>
 
-    {# ===== 左:教えの一覧 ===== #}
-    <section class="teaching-list">
-        <div class="heart-head">
-            <h1 class="page-title">教えの一覧</h1>
-            <span class="heart-count">{{ teachings|length }}つ登録済み</span>
+    {% for t in teachings %}
+    <article class="teaching-item">
+        <div class="teaching-head">
+            <strong class="teaching-name">{{ ruby_name(t.name, t.reading) }}</strong>
+            <span class="group-tag {{ group_keys.get(t.mood_group, '') }}">{{ t.mood_group }}</span>
+            <span class="kind-text">{{ t.kind }}</span>
         </div>
-
-        {% for t in teachings %}
-        <article class="teaching-item">
-            <div class="teaching-head">
-                <strong class="teaching-name">{{ ruby_name(t.name, t.reading) }}</strong>
-                <span class="group-tag {{ group_keys.get(t.mood_group, '') }}">{{ t.mood_group }}</span>
-                <span class="kind-text">{{ t.kind }}</span>
-
-                {# 編集・削除 #}
-                <span class="mini-actions">
-                    <a href="{{ url_for('edit_teaching', teaching_id=t.id) }}" class="mini-link">編集</a>
-                    {# onsubmit の confirm で「削除しますか?」と確認する。キャンセルなら送信しない #}
-                    <form action="{{ url_for('delete_teaching', teaching_id=t.id) }}" method="post"
-                          class="inline-form" onsubmit="return confirm('「{{ t.name }}」を削除しますか?');">
-                        <button type="submit" class="mini-delete">削除</button>
-                    </form>
-                </span>
-            </div>
-            {# 合う気持ちが決まっている教えだけ、気持ちを表示する #}
-            {% if t.mood_list %}
-                <p class="teaching-moods">合う気持ち:{{ t.mood_list|join('・') }}</p>
-            {% endif %}
-            <p class="teaching-message">{{ t.message }}</p>
-            {% if t.source %}
-                <p class="teaching-source">出典:{{ t.source }}</p>
-            {% endif %}
-        </article>
-        {% else %}
-            <p class="heart-empty">まだ教えがありません。右のフォームから登録してみよう。</p>
-        {% endfor %}
-    </section>
-
-    {# ===== 右:教えを追加するフォーム ===== #}
-    <section class="card teaching-form">
-        <h2 class="form-title">教えを追加する</h2>
-
-        {% if error %}
-            <p class="error">{{ error }}</p>
+        {# 合う気持ちが決まっている教えだけ、気持ちを表示する #}
+        {% if t.mood_list %}
+            <p class="teaching-moods">合う気持ち:{{ t.mood_list|join('・') }}</p>
         {% endif %}
-
-        <form action="{{ url_for('teachings') }}" method="post" class="form-stack">
-            {# 入力欄は teaching_fields.html にまとめてある #}
-            {% include "teaching_fields.html" %}
-            <button type="submit" class="btn-primary">登録する</button>
-        </form>
-    </section>
-
-</div>
+        <p class="teaching-message">{{ t.message }}</p>
+        {% if t.source %}
+            <p class="teaching-source">出典:{{ t.source }}</p>
+        {% endif %}
+    </article>
+    {% else %}
+        <p class="heart-empty">まだ教えがありません。</p>
+    {% endfor %}
+</section>
 {% endblock %}
