@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
     <meta charset="utf-8">
-    <title>うたかた帳 ― 心を整えるジャーナル</title>
+    <title>うたかた帳 ― 心を整える、ひとこと説法つきジャーナル</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
@@ -10,17 +10,31 @@
     {# 上のヘッダー:どの画面でも同じ #}
     <header class="header">
         {# アプリの名前(12/16 変更)。「うたかた」は水に浮かぶ泡のこと。昔から無常(移り変わること)のたとえに使われてきた #}
-        <p class="app-name">うたかた帳<span class="app-sub">心を整えるジャーナル</span></p>
+        {# 12/26 副題を「心を整える、ひとこと説法つきジャーナル」に変更(ジャーナリングと説法の組み合わせが分かるように) #}
+        <p class="app-name">うたかた帳<span class="app-sub">心を整える、ひとこと説法つきジャーナル</span></p>
+
+        {# メニューは、ログインしている人にだけ見せる(current_user:今ログインしている人。Flask-Login が用意してくれる) #}
+        {% if current_user.is_authenticated %}
         <nav class="nav">
             {# active の値で、今いる画面のメニューを目立たせる #}
             <a href="{{ url_for('index') }}" class="{{ 'active' if active == 'heart' }}">こころのなか</a>
             <a href="{{ url_for('records') }}" class="{{ 'active' if active == 'records' }}">きろく</a>
             <a href="{{ url_for('teachings') }}" class="{{ 'active' if active == 'teachings' }}">教え</a>
+            <span class="nav-user">{{ current_user.username }} さん</span>
+            {# ログアウトはボタン(POST)で送る #}
+            <form action="{{ url_for('logout') }}" method="post" class="inline-form">
+                <button type="submit" class="nav-logout">ログアウト</button>
+            </form>
         </nav>
+        {% endif %}
     </header>
 
     <main class="main">
         {% block content %}{% endblock %}
     </main>
+
+    <footer class="footer">
+        <a href="{{ url_for('privacy') }}">プライバシーについて</a>
+    </footer>
 </body>
 </html>

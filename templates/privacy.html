@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{# プライバシーについての画面(12/26 追加)。ログインしていなくても見られる #}
+{% block content %}
+<section class="privacy">
+    <h1 class="page-title">プライバシーについて</h1>
+    <p class="lead">うたかた帳を安心して使ってもらうための説明です。</p>
+
+    <div class="card privacy-body">
+        <h2>きろくを見られる人</h2>
+        <p>置いた気持ち・ひとこと・もらった助言は、登録した本人だけが見られます。ほかの利用者からは見えません。</p>
+        <p>作者(アプリを作った人)は、きろくを見ません。アプリには、作者がきろくを見るための画面もありません。</p>
+
+        <h2>パスワード</h2>
+        <p>パスワードは、元に戻せない形に変えて保存しています。作者にも、パスワードは分かりません。</p>
+
+        <h2>書かないでほしいこと</h2>
+        <p>本名・住所・電話番号・学校名など、あなたや他の人が分かることは書かないでください。</p>
+    </div>
+
+    {% if not current_user.is_authenticated %}
+        <p class="auth-switch"><a href="{{ url_for('login') }}">ログインの画面へ</a></p>
+    {% endif %}
+</section>
+{% endblock %}

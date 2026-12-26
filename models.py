@@ -1,9 +1,33 @@
 # テーブルの形を決めるファイル(JavaのEntityクラスと同じ役割)
 from datetime import datetime
 
+from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
+
+
+class User(UserMixin, db.Model):
+    """アカウント(users テーブル)。12/26 追加
+    UserMixin:Flask-Login が「ログインしている人」として使うための決まりごと(is_authenticated など)を足してくれる"""
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    # ユーザー名(ログインに使う)。unique=True:同じ名前は2人登録できない
+    username = db.Column(db.String(20), nullable=False, unique=True)
+    # パスワードそのものは保存しない。元に戻せない形(ハッシュ)に変えたものだけを保存する
+    # → データベースを開いても、作者にもパスワードは分からない
+    password_hash = db.Column(db.String(255), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    def set_password(self, password):
+        """パスワードをハッシュに変えて保存する"""
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        """入力されたパスワードが正しいか確かめる(ハッシュ同士をくらべる)"""
+        return check_password_hash(self.password_hash, password)
 
 
 class Entry(db.Model):

@@ -14,6 +14,7 @@ from services import (
     format_date_jp,
     format_time_range,
     build_daily_records,
+    validate_registration,
 )
 
 
@@ -312,3 +313,56 @@ def test_削除した教えの助言もきろくに出せる():
     assert advice_item["teaching_name"] == "(削除した教え)"
     assert advice_item["teaching_reading"] == ""
     assert advice_item["message"] == ""
+
+
+# ===== validate_registration(新規登録の入力チェック)12/26 追加 =====
+
+def register(username="utakata_01", password="password123", password_again=None, agreed=True, name_taken=False):
+    """テスト用:正しい入力を見本にして、変えたいところだけ変えてチェックする"""
+    if password_again is None:
+        password_again = password
+    return validate_registration(username, password, password_again, agreed, name_taken)
+
+
+def test_登録_正しい入力ならNone():
+    assert register() is None
+
+
+def test_登録_ユーザー名が空ならエラー():
+    assert register(username="") == "ユーザー名を入力してください。"
+
+
+def test_登録_ユーザー名が2文字ならエラー():
+    assert register(username="ab") == "ユーザー名は、半角の英数字と _ で、3〜20文字にしてください。"
+
+
+def test_登録_ユーザー名が21文字ならエラー():
+    assert register(username="a" * 21) == "ユーザー名は、半角の英数字と _ で、3〜20文字にしてください。"
+
+
+def test_登録_ユーザー名に日本語があればエラー():
+    assert register(username="うたかた") == "ユーザー名は、半角の英数字と _ で、3〜20文字にしてください。"
+
+
+def test_登録_使われているユーザー名ならエラー():
+    assert register(name_taken=True) == "そのユーザー名は、もう使われています。"
+
+
+def test_登録_パスワードが7文字ならエラー():
+    assert register(password="1234567") == "パスワードは8文字以上にしてください。"
+
+
+def test_登録_パスワードが8文字ならOK():
+    assert register(password="12345678") is None
+
+
+def test_登録_パスワードが65文字ならエラー():
+    assert register(password="a" * 65) == "パスワードは64文字以内にしてください。"
+
+
+def test_登録_もう一度のパスワードがちがえばエラー():
+    assert register(password_again="password999") == "パスワードが、もう一度のほうと合っていません。"
+
+
+def test_登録_チェックがなければエラー():
+    assert register(agreed=False) == "プライバシーについてを読んで、チェックを入れてください。"

@@ -3,7 +3,7 @@ from datetime import datetime
 
 from sqlalchemy import inspect, text
 
-from models import db, Entry, Reset, Teaching, Advice
+from models import db, User, Entry, Reset, Teaching, Advice
 
 
 # ===== テーブルの準備 =====
@@ -21,6 +21,28 @@ def ensure_teaching_columns():
     if "moods" not in columns:
         db.session.execute(text("ALTER TABLE teachings ADD COLUMN moods VARCHAR(100) NOT NULL DEFAULT ''"))
     db.session.commit()
+
+
+# ===== アカウント(12/26 追加)=====
+
+def get_user(user_id):
+    """番号からアカウントを取り出す。なければ None(Flask-Login が、ログインしている人を調べるときに使う)"""
+    return db.session.get(User, user_id)
+
+
+def find_user_by_name(username):
+    """ユーザー名からアカウントを探す。大文字・小文字はちがいとして数えない(Utakata と utakata は同じ人)。
+    なければ None"""
+    return User.query.filter(db.func.lower(User.username) == username.lower()).first()
+
+
+def add_user(username, password):
+    """アカウントを1つ作って、作ったアカウントを返す"""
+    user = User(username=username)
+    user.set_password(password)
+    db.session.add(user)
+    db.session.commit()
+    return user
 
 
 # ===== 気持ち・リセット =====

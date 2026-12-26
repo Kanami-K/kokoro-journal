@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{# ログインの画面(12/26 追加) #}
+{% block content %}
+<section class="auth">
+    <div class="auth-head">
+        {# 飾りのシャボン玉(読み上げソフトには読ませない) #}
+        <span class="bubble anxiety auth-bubble" aria-hidden="true"></span>
+        <h1 class="page-title">おかえりなさい</h1>
+        <p class="lead">ログインすると、自分のきろくだけが見られます</p>
+    </div>
+
+    <form action="{{ url_for('login') }}" method="post" class="card form-stack">
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+        <div class="field">
+            <label for="username">ユーザー名</label>
+            {# autocomplete:ブラウザがユーザー名・パスワードを覚えて、入れてくれるようにする #}
+            <input id="username" name="username" type="text" value="{{ username }}" autocomplete="username" required>
+        </div>
+        <div class="field">
+            <label for="password">パスワード</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn-primary">ログイン</button>
+    </form>
+
+    <p class="auth-switch">はじめての方は <a href="{{ url_for('register') }}">新規登録</a></p>
+</section>
+{% endblock %}

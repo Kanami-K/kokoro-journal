@@ -2,11 +2,40 @@
 # データベースは使わず、「渡されたものから答えを出す」だけにしている
 # → 自動テストで確かめやすい
 import random
+import re
 from collections import Counter
 
 from moods import find_group, find_group_by_name, KINDS
 
 WEEKDAYS = "月火水木金土日"
+
+
+# ===== アカウント(12/26 追加)=====
+
+USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_]{3,20}")   # 半角の英数字と _ だけ、3〜20文字
+PASSWORD_MIN = 8
+PASSWORD_MAX = 64
+
+
+def validate_registration(username, password, password_again, agreed, name_taken):
+    """新規登録の入力をチェックする。問題があればエラーの文、なければ None を返す。
+    name_taken:そのユーザー名が、もう使われているか(True / False)"""
+    if not username:
+        return "ユーザー名を入力してください。"
+    # fullmatch:文字全体がルールに合っているか
+    if not USERNAME_PATTERN.fullmatch(username):
+        return "ユーザー名は、半角の英数字と _ で、3〜20文字にしてください。"
+    if name_taken:
+        return "そのユーザー名は、もう使われています。"
+    if len(password) < PASSWORD_MIN:
+        return f"パスワードは{PASSWORD_MIN}文字以上にしてください。"
+    if len(password) > PASSWORD_MAX:
+        return f"パスワードは{PASSWORD_MAX}文字以内にしてください。"
+    if password != password_again:
+        return "パスワードが、もう一度のほうと合っていません。"
+    if not agreed:
+        return "プライバシーについてを読んで、チェックを入れてください。"
+    return None
 
 
 # ===== こころのなか =====

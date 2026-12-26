@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime
 
 from flask import Flask, render_template, request, redirect, url_for
+from flask_login import LoginManager, login_user, logout_user, current_user
 
 from moods import MOOD_GROUPS, GROUP_KEYS, find_group
 from models import db
@@ -58,6 +59,11 @@ def startup_lock():
 
 
 app.config["SECRET_KEY"] = load_secret_key()
+# ログインの情報を入れるクッキーの設定(12/26)
+#   SAMESITE="Lax":ほかのサイトから、勝手にこのアプリへ送信させる攻撃(CSRF)を防ぎやすくする
+#   HTTPONLY:JavaScript からクッキーを読めないようにする(Flask では最初から True だが、分かるように書いておく)
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
 # データベースは instance フォルダの journal.db(これまでと同じ場所なので、今のデータはそのまま使える)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(app.instance_path, "journal.db")
 db.init_app(app)
@@ -74,6 +80,92 @@ with app.app_context(), startup_lock():
         except Exception:
             db.session.rollback()
             raise
+
+# ===== ログイン(12/26 追加)=====
+# Flask-Login:「誰がログインしているか」を覚えておく部品(Spring Security のような役割)
+login_manager = LoginManager(app)
+
+# ログインしていなくても開ける画面(関数の名前)。static は CSS などのファイル
+PUBLIC_ENDPOINTS = {"login", "register", "privacy", "static"}
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    """クッキーに入っているアカウントの番号から、アカウントを取り出す(Flask-Login が毎回呼ぶ)"""
+    return repo.get_user(int(user_id))
+
+
+@app.before_request
+def require_login():
+    """どの画面を開く前にも、ここを通る。ログインしていなければ、ログイン画面へ移す。
+    判定は request.endpoint(関数の名前)でする。
+    サーバーではURLの前に /f/学期/学生番号/アプリ名 がつくため、URLの文字でくらべると一致しない(先生のマニュアルより)"""
+    if request.endpoint in PUBLIC_ENDPOINTS or current_user.is_authenticated:
+        return None
+    return redirect(url_for("login"))
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    """GET:新規登録の画面 / POST:アカウントを作って、そのままログインする"""
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        password_again = request.form.get("password_again", "")
+        agreed = request.form.get("agreed") == "yes"
+
+        error = services.validate_registration(
+            username, password, password_again, agreed,
+            name_taken=repo.find_user_by_name(username) is not None,
+        )
+        if error:
+            # パスワードは画面に戻さない(もう一度入力してもらう)
+            return render_template("register.html", error=error, username=username)
+
+        user = repo.add_user(username, password)
+        login_user(user)
+        return redirect(url_for("index"))
+
+    return render_template("register.html", error=None, username="")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    """GET:ログインの画面 / POST:ユーザー名とパスワードを確かめて、ログインする"""
+    if current_user.is_authenticated:
+        return redirect(url_for("index"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        user = repo.find_user_by_name(username) if username else None
+
+        if user is None or not user.check_password(password):
+            # 「ユーザー名がない」のか「パスワードがちがう」のかは、わざと教えない
+            # (教えると、登録されているユーザー名を調べられてしまうため)
+            return render_template("login.html", error="ユーザー名かパスワードがちがいます。", username=username)
+
+        login_user(user)
+        return redirect(url_for("index"))
+
+    return render_template("login.html", error=None, username="")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    """ログアウトする(POST)。ボタンで送る形にして、リンクを開いただけでログアウトされないようにする"""
+    logout_user()
+    return redirect(url_for("login"))
+
+
+@app.route("/privacy")
+def privacy():
+    """プライバシーについての画面(ログインしていなくても見られる)"""
+    return render_template("privacy.html", active="privacy")
+
 
 # ===== こころのなか =====
 

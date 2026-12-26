@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{# 新規登録の画面(12/26 追加) #}
+{% block content %}
+<section class="auth">
+    <div class="auth-head">
+        <h1 class="page-title">はじめまして</h1>
+        <p class="lead">ユーザー名とパスワードだけで始められます。メールアドレスや本名はいりません。</p>
+    </div>
+
+    <form action="{{ url_for('register') }}" method="post" class="card form-stack">
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+        <div class="field">
+            <label for="username">ユーザー名</label>
+            <input id="username" name="username" type="text" value="{{ username }}"
+                   autocomplete="username" maxlength="20" required>
+            <p class="field-hint">半角の英数字と _ で、3〜20文字。本名は使わないでください。</p>
+        </div>
+        <div class="field">
+            <label for="password">パスワード</label>
+            {# new-password:ブラウザが、新しいパスワードとして覚えてくれる #}
+            <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="64" required>
+            <p class="field-hint">8文字以上。ほかのサイトと同じパスワードは使わないでください。</p>
+        </div>
+        <div class="field">
+            <label for="password_again">パスワード(もう一度)</label>
+            <input id="password_again" name="password_again" type="password" autocomplete="new-password" maxlength="64" required>
+        </div>
+
+        {# 注意書き:くわしくは「プライバシーについて」の画面 #}
+        <div class="auth-note">
+            <p class="auth-note-title">プライバシーについて</p>
+            <p>きろくは、登録した本人だけが見られます。作者はきろくを見ません。名前や住所など、個人が分かることは書かないでください。</p>
+            <p><a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">くわしく読む</a></p>
+        </div>
+        <label class="check-line">
+            <input type="checkbox" name="agreed" value="yes">
+            上の内容を読みました
+        </label>
+
+        <button type="submit" class="btn-primary">登録してはじめる</button>
+    </form>
+
+    <p class="auth-switch">アカウントがある方は <a href="{{ url_for('login') }}">ログイン</a></p>
+</section>
+{% endblock %}
