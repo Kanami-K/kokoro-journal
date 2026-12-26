@@ -23,6 +23,37 @@ def ensure_teaching_columns():
     db.session.commit()
 
 
+# 「誰のものか(user_id)」の列を足すテーブル(12/26)
+OWNED_TABLES = ["entries", "resets", "advices"]
+
+
+def ensure_owner_columns():
+    """気持ち・リセット・助言のテーブルに「誰のものか(user_id)」の列がなければ、足す(12/26)。
+    何回実行しても大丈夫なように、列があるかを先に確かめる(サーバーでは起動のたびに実行されるため)"""
+    for table in OWNED_TABLES:
+        columns = [column["name"] for column in inspect(db.engine).get_columns(table)]
+        if "user_id" not in columns:
+            db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN user_id INTEGER REFERENCES users(id)"))
+        # 探しやすくする目印(索引)。IF NOT EXISTS:もうあれば何もしない
+        db.session.execute(text(f"CREATE INDEX IF NOT EXISTS ix_{table}_user_id ON {table} (user_id)"))
+    db.session.commit()
+
+
+def give_orphans_to_first_user():
+    """持ち主のない古いデータ(ログイン機能を作る前のデータ)を、最初に登録したアカウントのものにする(12/26)。
+    アカウントがまだ1つもなければ、何もしない(最初のアカウントができたら、そのときにする)。
+    サーバーのデータベースは新しく作るので、持ち主のないデータはなく、ここでは何も起きない"""
+    first_user = User.query.order_by(User.id).first()
+    if first_user is None:
+        return
+    for table in OWNED_TABLES:
+        db.session.execute(
+            text(f"UPDATE {table} SET user_id = :user_id WHERE user_id IS NULL"),
+            {"user_id": first_user.id},
+        )
+    db.session.commit()
+
+
 # ===== アカウント(12/26 追加)=====
 
 def get_user(user_id):
@@ -46,27 +77,28 @@ def add_user(username, password):
 
 
 # ===== 気持ち・リセット =====
+# 12/26 どの関数も user_id(ログインしている人の番号)を受け取り、その人のものだけを扱うようにした
 
-def add_entry(mood, note):
+def add_entry(user_id, mood, note):
     """気持ちを1つ保存する"""
-    db.session.add(Entry(mood=mood, note=note))
+    db.session.add(Entry(user_id=user_id, mood=mood, note=note))
     db.session.commit()
 
 
-def add_reset():
+def add_reset(user_id):
     """リセットした記録を1つ保存する"""
-    db.session.add(Reset())
+    db.session.add(Reset(user_id=user_id))
     db.session.commit()
 
 
-def get_heart_entries():
+def get_heart_entries(user_id):
     """こころのなか に表示する気持ち(今日の、最後のリセットより後)を、古い順に返す"""
     now = datetime.now()
     start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     last_reset = (
         Reset.query
-        .filter(Reset.reset_at >= start_of_today)
+        .filter(Reset.user_id == user_id, Reset.reset_at >= start_of_today)
         .order_by(Reset.reset_at.desc())
         .first()
     )
@@ -74,15 +106,16 @@ def get_heart_entries():
 
     return (
         Entry.query
-        .filter(Entry.created_at >= since)
+        .filter(Entry.user_id == user_id, Entry.created_at >= since)
         .order_by(Entry.created_at)
         .all()
     )
 
 
-def get_entry(entry_id):
-    """番号から気持ちを1つ取り出す。なければ404"""
-    return db.get_or_404(Entry, entry_id)
+def get_entry(entry_id, user_id):
+    """番号から気持ちを1つ取り出す。なければ404。
+    ほかの人の気持ちの番号をURLに打っても、「見つかりません(404)」になる(番号と持ち主の両方が合うものだけ探すため)"""
+    return Entry.query.filter_by(id=entry_id, user_id=user_id).first_or_404()
 
 
 def update_entry(entry, mood, note):
@@ -157,31 +190,32 @@ def delete_teaching(teaching):
 
 # ===== 助言 =====
 
-def add_advice(teaching_id, mood_group):
+def add_advice(user_id, teaching_id, mood_group):
     """もらった助言を記録して、その記録を返す(画面の移動先の番号に使う)"""
-    advice = Advice(teaching_id=teaching_id, mood_group=mood_group)
+    advice = Advice(user_id=user_id, teaching_id=teaching_id, mood_group=mood_group)
     db.session.add(advice)
     db.session.commit()
     return advice
 
 
-def get_advice(advice_id):
-    """番号から助言の記録を取り出す。なければ「ページが見つかりません(404)」にする"""
-    return db.get_or_404(Advice, advice_id)
+def get_advice(advice_id, user_id):
+    """番号から助言の記録を取り出す。なければ「ページが見つかりません(404)」にする。
+    ほかの人の助言の番号をURLに打っても、404になる"""
+    return Advice.query.filter_by(id=advice_id, user_id=user_id).first_or_404()
 
 
 # ===== きろく =====
 
-def get_all_entries():
-    """気持ちを全部、古い順に返す"""
-    return Entry.query.order_by(Entry.created_at).all()
+def get_all_entries(user_id):
+    """その人の気持ちを全部、古い順に返す"""
+    return Entry.query.filter_by(user_id=user_id).order_by(Entry.created_at).all()
 
 
-def get_all_resets():
-    """リセットの記録を全部、古い順に返す"""
-    return Reset.query.order_by(Reset.reset_at).all()
+def get_all_resets(user_id):
+    """その人のリセットの記録を全部、古い順に返す"""
+    return Reset.query.filter_by(user_id=user_id).order_by(Reset.reset_at).all()
 
 
-def get_all_advices():
-    """もらった助言を全部、古い順に返す"""
-    return Advice.query.order_by(Advice.created_at).all()
+def get_all_advices(user_id):
+    """その人がもらった助言を全部、古い順に返す"""
+    return Advice.query.filter_by(user_id=user_id).order_by(Advice.created_at).all()

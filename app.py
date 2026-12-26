@@ -71,6 +71,8 @@ db.init_app(app)
 with app.app_context(), startup_lock():
     db.create_all()               # テーブルがなければ作る
     repo.ensure_teaching_columns()  # 前から使っているデータベースに「読みがな」「合う気持ち」の列を足す
+    repo.ensure_owner_columns()     # 気持ち・リセット・助言に「誰のものか」の列を足す(12/26)
+    repo.give_orphans_to_first_user()  # 持ち主のない古いデータを、最初のアカウントのものにする(12/26)
     # 教えを原本(seed.py)に合わせる。サーバーでは python seed.py を打てないので、起動のたびに自動でする
     # (python seed.py --dry-run でお試しするときは、ここは飛ばす)
     if os.environ.get("UTAKATA_SKIP_SEED") != "1":
@@ -126,6 +128,8 @@ def register():
             return render_template("register.html", error=error, username=username)
 
         user = repo.add_user(username, password)
+        # 最初のアカウントなら、持ち主のない古いデータをこの人のものにする(2人目からは何も起きない)
+        repo.give_orphans_to_first_user()
         login_user(user)
         return redirect(url_for("index"))
 
@@ -172,7 +176,7 @@ def privacy():
 def render_index(error=None):
     """こころのなか の画面を表示する"""
     bubbles = []
-    for entry in repo.get_heart_entries():
+    for entry in repo.get_heart_entries(current_user.id):
         group = find_group(entry.mood)
         if group is None:
             continue   # 一覧にない気持ち(あとで一覧から消した気持ちなど)は、泡にしない
@@ -203,7 +207,7 @@ def add_entry():
     if error:
         return render_index(error=error)
 
-    repo.add_entry(mood, note)
+    repo.add_entry(current_user.id, mood, note)
     return redirect(url_for("index"))
 
 
@@ -211,8 +215,8 @@ def add_entry():
 def reset():
     # こころのなか が空のときは、リセットしても意味がないので記録しない
     # (きろくに、中身のない「ここでリセット」が増えないように)
-    if repo.get_heart_entries():
-        repo.add_reset()
+    if repo.get_heart_entries(current_user.id):
+        repo.add_reset(current_user.id)
     return redirect(url_for("index"))
 
 
@@ -221,7 +225,7 @@ def reset():
 @app.route("/advice", methods=["POST"])
 def advice():
     """助言をもらう(POST)"""
-    entries = repo.get_heart_entries()
+    entries = repo.get_heart_entries(current_user.id)
     if not entries:
         return render_index(error="まず、今の気持ちを置いてみよう。")
 
@@ -243,16 +247,16 @@ def advice():
         exclude_id=exclude_id,
     )
     if teaching is None:
-        return render_index(error="教えがまだ登録されていません。「教え」の画面から登録してください。")
+        return render_index(error="教えがまだ登録されていません。")
 
-    new_advice = repo.add_advice(teaching.id, group_name)
+    new_advice = repo.add_advice(current_user.id, teaching.id, group_name)
     return redirect(url_for("show_advice", advice_id=new_advice.id))
 
 
 @app.route("/advice/<int:advice_id>")
 def show_advice(advice_id):
     """助言の画面(GET)"""
-    advice_record = repo.get_advice(advice_id)
+    advice_record = repo.get_advice(advice_id, current_user.id)
 
     # 教えが削除されていたら、表示できないので、きろくの画面へ
     if advice_record.teaching is None:
@@ -272,9 +276,9 @@ def show_advice(advice_id):
 def records():
     """きろくの画面(GET)"""
     days = services.build_daily_records(
-        repo.get_all_entries(),
-        repo.get_all_resets(),
-        repo.get_all_advices(),
+        repo.get_all_entries(current_user.id),
+        repo.get_all_resets(current_user.id),
+        repo.get_all_advices(current_user.id),
     )
     return render_template("records.html", active="records", days=days)
 
@@ -282,7 +286,7 @@ def records():
 @app.route("/entries/<int:entry_id>/edit", methods=["GET", "POST"])
 def edit_entry(entry_id):
     """GET:気持ちの編集画面 / POST:気持ちを書きかえる"""
-    entry = repo.get_entry(entry_id)
+    entry = repo.get_entry(entry_id, current_user.id)   # 自分の気持ちだけ。ほかの人のものなら404
 
     if request.method == "POST":
         form = {
@@ -309,7 +313,7 @@ def edit_entry(entry_id):
 def delete_entry(entry_id):
     """気持ちを削除する(POST)。
     こころのなかの泡から消したときは、こころのなかに戻る。それ以外は、きろくに戻る"""
-    repo.delete_entry(repo.get_entry(entry_id))
+    repo.delete_entry(repo.get_entry(entry_id, current_user.id))   # 自分の気持ちだけ消せる
     if request.form.get("back") == "heart":
         return redirect(url_for("index"))
     return redirect(url_for("records"))
