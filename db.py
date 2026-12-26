@@ -1,9 +1,9 @@
 # データの読み書きをまとめたファイル(JavaのRepositoryと同じ役割)
-from datetime import datetime
 
 from sqlalchemy import inspect, text
 
 from models import db, User, Entry, Reset, Teaching, Advice
+from clock import now_jst   # 今の日本時間(12/26)
 
 
 # ===== テーブルの準備 =====
@@ -93,7 +93,7 @@ def add_reset(user_id):
 
 def get_heart_entries(user_id):
     """こころのなか に表示する気持ち(今日の、最後のリセットより後)を、古い順に返す"""
-    now = datetime.now()
+    now = now_jst()   # サーバーの時計ではなく、日本時間で「今日」を決める
     start_of_today = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
     last_reset = (

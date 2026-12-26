@@ -1,7 +1,6 @@
 import os
 import secrets
 from contextlib import contextmanager
-from datetime import datetime
 
 from flask import Flask, render_template, request, redirect, url_for
 from flask_login import LoginManager, login_user, logout_user, current_user
@@ -11,6 +10,7 @@ from models import db
 import db as repo   # データの読み書き(Repository)
 import services     # アプリのルール(Service)
 from seed import run_seed   # 教えの原本(起動するたびに、データベースの教えを原本に合わせる)
+from clock import now_jst   # 今の日本時間(12/26)
 
 try:
     import fcntl    # ファイルに「使用中」の札をかける部品。Linux(サーバー)にだけある
@@ -185,7 +185,7 @@ def render_index(error=None):
     return render_template(
         "index.html",
         active="heart",
-        today=services.format_date_jp(datetime.now().date()),
+        today=services.format_date_jp(now_jst().date()),
         mood_groups=MOOD_GROUPS,
         bubbles=bubbles,
         heart_class=services.heart_size_class(len(bubbles)),   # 泡が多いときは小さくする

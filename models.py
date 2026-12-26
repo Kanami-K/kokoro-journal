@@ -1,9 +1,10 @@
 # テーブルの形を決めるファイル(JavaのEntityクラスと同じ役割)
-from datetime import datetime
 
 from flask_login import UserMixin
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
+
+from clock import now_jst   # 今の日本時間(12/26)
 
 db = SQLAlchemy()
 
@@ -19,7 +20,7 @@ class User(UserMixin, db.Model):
     # パスワードそのものは保存しない。元に戻せない形(ハッシュ)に変えたものだけを保存する
     # → データベースを開いても、作者にもパスワードは分からない
     password_hash = db.Column(db.String(255), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    created_at = db.Column(db.DateTime, nullable=False, default=now_jst)
 
     def set_password(self, password):
         """パスワードをハッシュに変えて保存する"""
@@ -37,7 +38,7 @@ class Entry(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     mood = db.Column(db.String(20), nullable=False)
     note = db.Column(db.String(200), nullable=False, default="")
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    created_at = db.Column(db.DateTime, nullable=False, default=now_jst)
     # 誰のものか(users の id)。12/26 追加
     #   nullable=True:前から使っているデータベースには、持ち主のない古いデータがあるため(起動のときに持ち主を決める)
     #   index=True:「この人のものだけ」を探すことが多いので、探しやすくする目印(索引)をつける
@@ -49,7 +50,7 @@ class Reset(db.Model):
     __tablename__ = "resets"
 
     id = db.Column(db.Integer, primary_key=True)
-    reset_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    reset_at = db.Column(db.DateTime, nullable=False, default=now_jst)
     # 誰のものか(users の id)。12/26 追加
     #   nullable=True:前から使っているデータベースには、持ち主のない古いデータがあるため(起動のときに持ち主を決める)
     #   index=True:「この人のものだけ」を探すことが多いので、探しやすくする目印(索引)をつける
@@ -94,7 +95,7 @@ class Advice(db.Model):
     teaching_id = db.Column(db.Integer, db.ForeignKey("teachings.id"), nullable=False)
     # 助言をもらったとき、いちばん多かった気持ちのグループ
     mood_group = db.Column(db.String(10), nullable=False)
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+    created_at = db.Column(db.DateTime, nullable=False, default=now_jst)
     # 誰のものか(users の id)。12/26 追加
     #   nullable=True:前から使っているデータベースには、持ち主のない古いデータがあるため(起動のときに持ち主を決める)
     #   index=True:「この人のものだけ」を探すことが多いので、探しやすくする目印(索引)をつける
