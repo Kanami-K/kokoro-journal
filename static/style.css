@@ -644,3 +644,48 @@ rt {
 
     .footer { padding: 16px 16px 32px; }
 }
+/* ===== 12/28 追加:自分の教え ===== */
+/* タブ(みんなの教え / 自分の教え)。並びのすき間は .teaching-list の gap で取る */
+.tabs {
+    display: grid;
+    max-width: 480px;               /* PCでも広がりすぎないように */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+    background: #ECE7DF;
+}
+.tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #6B645C;
+    text-decoration: none;
+}
+.tab.active { background: #FFFFFF; color: #2E2B28; box-shadow: 0 1px 4px rgba(60, 50, 40, 0.08); }
+
+/* 注意書きの箱 */
+.notice {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #FBF8F3;
+    border: 1px solid #E4DDD1;
+    font-size: 13px;
+    line-height: 1.7;
+    color: #4A4540;
+}
+.btn-wide { display: flex; justify-content: center; }
+.mine-tag {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #F0EEF6;
+    color: #4F5D8A;
+    font-size: 12px;
+    font-weight: 700;
+}
+.teaching-actions { justify-content: flex-end; }

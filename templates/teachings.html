@@ -3,20 +3,18 @@
 {% block content %}
 {% from "macros.html" import ruby_name %}
 
-{# 12/25 見るだけの画面にした(追加・編集・削除はなし)。教えの原本は seed.py #}
-<section class="teaching-list">
-    <div class="heart-head">
-        <h1 class="page-title">教えの一覧</h1>
-        <span class="heart-count">{{ teachings|length }}つ</span>
-    </div>
-    {# 注意書き:どうやって選んだ教えなのか #}
-    <p class="lead">ここにあるのは、みんなに共通の教えです。AIに原文と出典を調べてもらい、別のAIでも確かめたうえで、作者が選びました。</p>
+{# 教えの一覧。12/25 みんなの教えは見るだけ。12/28 タブで「自分の教え」に切りかえられるようにした #}
 
-    {% for t in teachings %}
+{# 教え1つぶんの表示(みんなの教えと自分の教えで共通)。macro:同じ形をくり返し使うための部品 #}
+{% macro teaching_card(t) %}
     <article class="teaching-item">
         <div class="teaching-head">
             <strong class="teaching-name">{{ ruby_name(t.name, t.reading) }}</strong>
-            <span class="group-tag {{ group_keys.get(t.mood_group, '') }}">{{ t.mood_group }}</span>
+            {% if t.is_mine %}
+                <span class="mine-tag">自分の教え</span>
+            {% else %}
+                <span class="group-tag {{ group_keys.get(t.mood_group, '') }}">{{ t.mood_group }}</span>
+            {% endif %}
             <span class="kind-text">{{ t.kind }}</span>
         </div>
         {# 合う気持ちが決まっている教えだけ、気持ちを表示する #}
@@ -27,9 +25,51 @@
         {% if t.source %}
             <p class="teaching-source">出典:{{ t.source }}</p>
         {% endif %}
+        {# 自分の教えだけ、編集・削除できる #}
+        {% if t.is_mine %}
+        <div class="mini-actions teaching-actions">
+            <a href="{{ url_for('edit_teaching', teaching_id=t.id) }}" class="mini-link">編集</a>
+            {# 名前に ' などの記号が入っていても壊れないように、tojson で JavaScript の文字にしてから入れる #}
+            <form action="{{ url_for('delete_teaching', teaching_id=t.id) }}" method="post" class="inline-form"
+                  onsubmit='return confirm({{ ("「" ~ t.name ~ "」を削除しますか?")|tojson }});'>
+                <button type="submit" class="mini-delete">削除</button>
+            </form>
+        </div>
+        {% endif %}
     </article>
+{% endmacro %}
+
+<section class="teaching-list">
+    <h1 class="page-title">教え</h1>
+
+    {# タブ:リンクで ?tab= を変えて、表示を切りかえる(JavaScriptなし) #}
+    <nav class="tabs" aria-label="教えの種類">
+        <a href="{{ url_for('teachings') }}" class="tab {{ 'active' if tab == 'shared' }}"
+           {% if tab == 'shared' %}aria-current="page"{% endif %}>みんなの教え {{ shared_teachings|length }}</a>
+        <a href="{{ url_for('teachings', tab='mine') }}" class="tab {{ 'active' if tab == 'mine' }}"
+           {% if tab == 'mine' %}aria-current="page"{% endif %}>自分の教え {{ my_teachings|length }}</a>
+    </nav>
+
+    {% if tab == 'mine' %}
+        {# 注意書き #}
+        <p class="notice">自分の教えは、自分にだけ表示されます。他の人は見えません。</p>
+        <a href="{{ url_for('new_teaching') }}" class="btn-dark-link btn-wide">+ 自分の教えを登録する</a>
+
+        {% for t in my_teachings %}
+            {{ teaching_card(t) }}
+        {% else %}
+            <p class="heart-empty">まだ自分の教えはありません。心に残っていることばを、登録してみよう。</p>
+        {% endfor %}
+
     {% else %}
-        <p class="heart-empty">まだ教えがありません。</p>
-    {% endfor %}
+        {# 注意書き:どうやって選んだ教えなのか #}
+        <p class="lead">ここにあるのは、みんなに共通の教えです。AIに原文と出典を調べてもらい、別のAIでも確かめたうえで、作者が選びました。</p>
+
+        {% for t in shared_teachings %}
+            {{ teaching_card(t) }}
+        {% else %}
+            <p class="heart-empty">まだ教えがありません。</p>
+        {% endfor %}
+    {% endif %}
 </section>
 {% endblock %}

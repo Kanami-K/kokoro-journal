@@ -5,7 +5,7 @@ import random
 import re
 from collections import Counter
 
-from moods import find_group, find_group_by_name, KINDS
+from moods import find_group, find_group_by_name, KINDS, MY_KINDS
 
 WEEKDAYS = "月火水木金土日"
 
@@ -135,9 +135,10 @@ def validate_entry(mood, note):
     return None
 
 
-def validate_teaching(form, other_names=()):
+def validate_teaching(form, other_names=(), kinds=KINDS, need_moods=False):
     """教えの入力チェック。問題があればメッセージを、なければ None を返す。
-    other_names:ほかの教えの名前(同じ名前を二重に登録しないため)"""
+    other_names:ほかの教えの名前(同じ名前を二重に登録しないため)
+    kinds:選んでよい区分 / need_moods:合う気持ちを1つ以上選ぶ必要があるか(自分の教えのとき True)"""
     if not form["name"]:
         return "教えの名前を入力してください。"
     if len(form["name"]) > 30:
@@ -150,9 +151,11 @@ def validate_teaching(form, other_names=()):
         return "ことばを入力してください。"
     if len(form["message"]) > 200:
         return "ことばは200文字までにしてください。"
+    if need_moods and not form["moods"]:
+        return "合う気持ちを1つ以上選んでください。"
     if find_group_by_name(form["mood_group"]) is None:
         return "合う気持ちのグループを選んでください。"
-    if form["kind"] not in KINDS:
+    if form["kind"] not in kinds:
         return "区分を選んでください。"
     if len(form["source"]) > 50:
         return "出典は50文字までにしてください。"
@@ -161,6 +164,12 @@ def validate_teaching(form, other_names=()):
         if find_group(mood) is None:
             return "合う気持ちは、一覧の中から選んでください。"
     return None
+
+
+def validate_my_teaching(form, other_names=()):
+    """自分の教えの入力チェック(12/28)。
+    みんなの教えとのちがい:区分に「その他」も選べる / 合う気持ちは1つ以上必要"""
+    return validate_teaching(form, other_names, kinds=MY_KINDS, need_moods=True)
 
 
 # ===== きろく =====

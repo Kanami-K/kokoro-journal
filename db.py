@@ -23,8 +23,11 @@ def ensure_teaching_columns():
     db.session.commit()
 
 
-# 「誰のものか(user_id)」の列を足すテーブル(12/26)
-OWNED_TABLES = ["entries", "resets", "advices"]
+# 「誰のものか(user_id)」の列を足すテーブル(12/26。12/28 teachings も追加)
+OWNED_TABLES = ["entries", "resets", "advices", "teachings"]
+# 持ち主のない古いデータを、最初のアカウントのものにするテーブル
+#   teachings は入れない(持ち主のない教え = みんなの教え なので、そのままにする)
+ORPHAN_TABLES = ["entries", "resets", "advices"]
 
 
 def ensure_owner_columns():
@@ -46,7 +49,7 @@ def give_orphans_to_first_user():
     first_user = User.query.order_by(User.id).first()
     if first_user is None:
         return
-    for table in OWNED_TABLES:
+    for table in ORPHAN_TABLES:
         db.session.execute(
             text(f"UPDATE {table} SET user_id = :user_id WHERE user_id IS NULL"),
             {"user_id": first_user.id},
@@ -134,31 +137,49 @@ def delete_entry(entry):
 
 
 # ===== 教え =====
+# 12/28 みんなの教え(user_id が空)と、自分の教え(user_id がその人)に分けた
 
-def get_all_teachings():
-    """教えを全部、登録した順に返す"""
-    return Teaching.query.order_by(Teaching.id).all()
-
-
-def get_teachings_by_group(mood_group):
-    """指定したグループ(例:不安)の教えだけを返す"""
-    return Teaching.query.filter_by(mood_group=mood_group).all()
+def get_shared_teachings():
+    """みんなの教えを、登録した順に返す"""
+    return Teaching.query.filter(Teaching.user_id.is_(None)).order_by(Teaching.id).all()
 
 
-def get_teaching_names(exclude_id=None):
-    """教えの名前の集まりを返す(同じ名前を二重に登録しないチェックに使う)。
+def get_my_teachings(user_id):
+    """その人の「自分の教え」を、登録した順に返す"""
+    return Teaching.query.filter_by(user_id=user_id).order_by(Teaching.id).all()
+
+
+def get_usable_teachings(user_id):
+    """助言の候補になる教え(みんなの教え + その人の自分の教え)を返す"""
+    return (
+        Teaching.query
+        .filter(db.or_(Teaching.user_id.is_(None), Teaching.user_id == user_id))
+        .order_by(Teaching.id)
+        .all()
+    )
+
+
+def get_usable_teachings_by_group(mood_group, user_id):
+    """助言の候補になる教えのうち、指定したグループ(例:不安)のものだけを返す"""
+    return [t for t in get_usable_teachings(user_id) if t.mood_group == mood_group]
+
+
+def get_my_teaching_names(user_id, exclude_id=None):
+    """その人の自分の教えの名前の集まりを返す(同じ名前を二重に登録しないチェックに使う)。
     exclude_id:編集中の教え。自分自身の名前は「かぶり」に数えないため"""
-    return {t.name for t in Teaching.query.all() if t.id != exclude_id}
+    return {t.name for t in get_my_teachings(user_id) if t.id != exclude_id}
 
 
-def get_teaching(teaching_id):
-    """番号から教えを1つ取り出す。なければ404"""
-    return db.get_or_404(Teaching, teaching_id)
+def get_my_teaching(teaching_id, user_id):
+    """番号から、その人の自分の教えを1つ取り出す。
+    みんなの教えや、ほかの人の教えの番号なら、404(見つかりません)にする"""
+    return Teaching.query.filter_by(id=teaching_id, user_id=user_id).first_or_404()
 
 
-def add_teaching(form):
-    """教えを1つ保存する(form は入力された値の辞書)"""
+def add_my_teaching(user_id, form):
+    """自分の教えを1つ保存する(form は入力された値の辞書)"""
     db.session.add(Teaching(
+        user_id=user_id,
         name=form["name"],
         reading=form["reading"],
         message=form["message"],
@@ -183,7 +204,7 @@ def update_teaching(teaching, form):
 
 
 def delete_teaching(teaching):
-    """教えを削除する"""
+    """教えを削除する(その教えが出た助言のきろくは「(削除した教え)」と表示される)"""
     db.session.delete(teaching)
     db.session.commit()
 

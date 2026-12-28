@@ -329,14 +329,16 @@ def to_columns(item):
 
 def run_seed():
     """名前の変更 → 削除 → 追加・書きかえ をして、数を返す。
-    ここではまだ確定(commit)しない。確定するかどうかは、呼び出した側で決める"""
+    ここではまだ確定(commit)しない。確定するかどうかは、呼び出した側で決める。
+    12/28 みんなの教え(user_id が空)だけを相手にする。だれかの「自分の教え」には、同じ名前でも手を出さない
+    (filter_by(user_id=None) は「user_id が空のもの」という意味になる)"""
     # 1. 名前を変える(新しい名前の教えがまだないときだけ)
     renamed = 0
     for old_name, new_name in RENAMED_TEACHINGS.items():
-        old = Teaching.query.filter_by(name=old_name).first()
+        old = Teaching.query.filter_by(name=old_name, user_id=None).first()
         if old is None:
             continue
-        if Teaching.query.filter_by(name=new_name).first() is None:
+        if Teaching.query.filter_by(name=new_name, user_id=None).first() is None:
             old.name = new_name
             renamed += 1
         else:
@@ -348,7 +350,7 @@ def run_seed():
     # 2. 外した教えを消す
     removed = 0
     for name in REMOVED_TEACHINGS:
-        for teaching in Teaching.query.filter_by(name=name).all():
+        for teaching in Teaching.query.filter_by(name=name, user_id=None).all():
             print(f"「{teaching.name}」を消します。")
             db.session.delete(teaching)
             removed += 1
@@ -356,7 +358,7 @@ def run_seed():
 
     # 3. 足す・書きかえる
     # すでにデータベースに入っている教えを、名前で引けるようにする(例:{"無常": 無常の教え, ...})
-    teachings_by_name = {teaching.name: teaching for teaching in Teaching.query.all()}
+    teachings_by_name = {teaching.name: teaching for teaching in Teaching.query.filter_by(user_id=None).all()}
 
     added = 0     # 新しく足した数
     updated = 0   # 中身を書きかえた数

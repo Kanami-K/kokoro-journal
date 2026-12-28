@@ -9,7 +9,8 @@
     <p class="advice-lead">「{{ advice.mood_group }}」の気持ちが多かったあなたへ</p>
 
     <article class="advice-card">
-        <span class="kind-tag">{{ teaching.kind }}</span>
+        {# 自分で登録した教えなら「自分の教え」と出す(12/28) #}
+        <span class="kind-tag">{% if teaching.is_mine %}自分の教え・{% endif %}{{ teaching.kind }}</span>
         <h1 class="advice-name">{{ ruby_name(teaching.name, teaching.reading) }}</h1>
         <p class="advice-message">{{ teaching.message }}</p>
         {% if teaching.source %}

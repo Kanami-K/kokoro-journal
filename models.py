@@ -78,6 +78,13 @@ class Teaching(db.Model):
     # ほかのグループの気持ちも入れられる(例:少欲知足 → 疲れた・焦り・感謝)
     # 空のときは「グループ全体の教え」として、そのグループのどの気持ちにも出る
     moods = db.Column(db.String(100), nullable=False, default="")
+    # 誰の教えか(12/28 追加)。空(None)=みんなの教え(seed.py の原本)/ 番号あり=その人が登録した「自分の教え」
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True, index=True)
+
+    @property
+    def is_mine(self):
+        """自分の教え(だれかが登録した教え)なら True"""
+        return self.user_id is not None
 
     @property
     def mood_list(self):

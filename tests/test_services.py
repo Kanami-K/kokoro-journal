@@ -15,6 +15,7 @@ from services import (
     format_time_range,
     build_daily_records,
     validate_registration,
+    validate_my_teaching,
 )
 
 
@@ -366,3 +367,28 @@ def test_登録_もう一度のパスワードがちがえばエラー():
 
 def test_登録_チェックがなければエラー():
     assert register(agreed=False) == "プライバシーについてを読んで、チェックを入れてください。"
+
+
+# ===== validate_my_teaching(自分の教えの入力チェック)12/28 追加 =====
+
+def test_自分の教え_正しい入力ならNone():
+    assert validate_my_teaching(VALID_FORM) is None
+
+
+def test_自分の教え_区分がその他でもOK():
+    form = dict(VALID_FORM, kind="その他")
+    assert validate_my_teaching(form) is None
+
+
+def test_自分の教え_合う気持ちがなければエラー():
+    form = dict(VALID_FORM, moods=[], mood_group="")
+    assert validate_my_teaching(form) == "合う気持ちを1つ以上選んでください。"
+
+
+def test_自分の教え_同じ名前があればエラー():
+    assert validate_my_teaching(VALID_FORM, {"無常"}) == "「無常」という名前の教えは、もうあります。"
+
+
+def test_みんなの教えでは区分にその他は選べない():
+    form = dict(VALID_FORM, kind="その他")
+    assert validate_teaching(form) == "区分を選んでください。"

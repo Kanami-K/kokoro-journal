@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from flask import Flask, render_template, request, redirect, url_for
 from flask_login import LoginManager, login_user, logout_user, current_user
 
-from moods import MOOD_GROUPS, GROUP_KEYS, find_group
+from moods import MOOD_GROUPS, GROUP_KEYS, MY_KINDS, find_group
 from models import db
 import db as repo   # データの読み書き(Repository)
 import services     # アプリのルール(Service)
@@ -241,8 +241,9 @@ def advice():
     exclude_id = request.form.get("exclude_id", type=int)
 
     teaching = services.pick_teaching(
-        repo.get_teachings_by_group(group_name),
-        repo.get_all_teachings(),
+        # 候補は「みんなの教え + 自分の教え」(12/28)
+        repo.get_usable_teachings_by_group(group_name, current_user.id),
+        repo.get_usable_teachings(current_user.id),
         mood=mood,
         exclude_id=exclude_id,
     )
@@ -320,19 +321,97 @@ def delete_entry(entry_id):
 
 
 # ===== 教え =====
-# 12/25 共通の教えの原本は seed.py にした(教えを直すときは seed.py を直して、再デプロイする)。
-#   そのため、この画面は「一覧を見るだけ」にして、追加・編集・削除はなくした。
-#   (ログインができたら、アカウントごとの「自分の教え」を登録できるようにする予定)
+# 12/25 みんなの教えの原本は seed.py にした(直すときは seed.py を直して、再デプロイする)。画面では見るだけ。
+# 12/28 アカウントごとの「自分の教え」を、登録・編集・削除できるようにした(その人にだけ見える)
+
+# 入力欄が空のときの初めの値
+EMPTY_TEACHING_FORM = {"name": "", "reading": "", "message": "", "mood_group": "", "kind": "その他", "source": "", "moods": []}
+
 
 @app.route("/teachings")
 def teachings():
-    """教えの一覧を表示する(見るだけ)"""
+    """教えの一覧。?tab=mine なら「自分の教え」、それ以外は「みんなの教え」を表示する"""
+    tab = "mine" if request.args.get("tab") == "mine" else "shared"
     return render_template(
         "teachings.html",
         active="teachings",
-        teachings=repo.get_all_teachings(),
+        tab=tab,
+        shared_teachings=repo.get_shared_teachings(),
+        my_teachings=repo.get_my_teachings(current_user.id),
         group_keys=GROUP_KEYS,
     )
+
+
+def read_teaching_form():
+    """送られてきた入力を、辞書にまとめて返す"""
+    moods = request.form.getlist("moods")   # チェックボックスは、選んだぶんだけリストで届く
+    # いちばん近いグループは、最初に選んだ気持ちのグループにする(自分の教えでは、入力しなくてよいように)
+    first_group = find_group(moods[0]) if moods else None
+    return {
+        "name": request.form.get("name", "").strip(),
+        "reading": request.form.get("reading", "").strip(),
+        "message": request.form.get("message", "").strip(),
+        "mood_group": first_group["name"] if first_group else "",
+        "kind": request.form.get("kind", ""),
+        "source": request.form.get("source", "").strip(),
+        "moods": moods,
+    }
+
+
+def render_teaching_form(form, error=None, teaching=None):
+    """自分の教えの入力画面を表示する。teaching があれば編集、なければ新しく登録"""
+    return render_template(
+        "teaching_edit.html",
+        active="teachings",
+        form=form,
+        error=error,
+        teaching=teaching,
+        mood_groups=MOOD_GROUPS,
+        kinds=MY_KINDS,
+    )
+
+
+@app.route("/teachings/new", methods=["GET", "POST"])
+def new_teaching():
+    """GET:自分の教えの登録画面 / POST:自分の教えを保存する"""
+    if request.method == "POST":
+        form = read_teaching_form()
+        error = services.validate_my_teaching(form, repo.get_my_teaching_names(current_user.id))
+        if error:
+            return render_teaching_form(form, error)
+        repo.add_my_teaching(current_user.id, form)
+        return redirect(url_for("teachings", tab="mine"))
+    return render_teaching_form(dict(EMPTY_TEACHING_FORM))
+
+
+@app.route("/teachings/<int:teaching_id>/edit", methods=["GET", "POST"])
+def edit_teaching(teaching_id):
+    """GET:自分の教えの編集画面 / POST:書きかえる。みんなの教えや、ほかの人の教えは404"""
+    teaching = repo.get_my_teaching(teaching_id, current_user.id)
+    if request.method == "POST":
+        form = read_teaching_form()
+        names = repo.get_my_teaching_names(current_user.id, exclude_id=teaching.id)
+        error = services.validate_my_teaching(form, names)
+        if error:
+            return render_teaching_form(form, error, teaching)
+        repo.update_teaching(teaching, form)
+        return redirect(url_for("teachings", tab="mine"))
+
+    form = {
+        "name": teaching.name, "reading": teaching.reading, "message": teaching.message,
+        "mood_group": teaching.mood_group, "kind": teaching.kind, "source": teaching.source,
+        "moods": teaching.mood_list,
+    }
+    return render_teaching_form(form, teaching=teaching)
+
+
+@app.route("/teachings/<int:teaching_id>/delete", methods=["POST"])
+def delete_teaching(teaching_id):
+    """自分の教えを削除する(POST)。みんなの教えや、ほかの人の教えは404"""
+    repo.delete_teaching(repo.get_my_teaching(teaching_id, current_user.id))
+    return redirect(url_for("teachings", tab="mine"))
+
+
 if __name__ == "__main__":
     # 自分のPCで python app.py と打ったときだけ、ここを通る
     # (サーバーでは gunicorn が app を読み込んで動かすので、ここは通らない)

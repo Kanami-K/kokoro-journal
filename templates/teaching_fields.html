@@ -1,33 +1,25 @@
-{# 教えの入力欄(登録と編集で共通)。ほかの画面から include で読み込んで使う #}
+{# 自分の教えの入力欄(登録と編集で共通)。teaching_edit.html から include で読み込んで使う #}
+{# 12/28 「いちばん近いグループ」の欄はなくした(最初に選んだ気持ちのグループを、自動で使う) #}
 <div class="field">
     <label for="t-name">教えの名前</label>
-    <input id="t-name" name="name" maxlength="30" value="{{ form.name }}">
+    <input id="t-name" name="name" maxlength="30" value="{{ form.name }}" required>
 </div>
 
 <div class="field">
     <label for="t-reading">読みがな(ひらがな・なくてもOK)</label>
-    <input id="t-reading" name="reading" maxlength="40" value="{{ form.reading }}" placeholder="例:むじょう">
+    <input id="t-reading" name="reading" maxlength="40" value="{{ form.reading }}" placeholder="例:あまだれいしをうがつ">
 </div>
 
 <div class="field">
-    <label for="t-message">ことば(自分のことばで)</label>
-    <textarea id="t-message" name="message" rows="3" maxlength="200">{{ form.message }}</textarea>
+    <label for="t-message">ことば</label>
+    <textarea id="t-message" name="message" rows="3" maxlength="200" required>{{ form.message }}</textarea>
 </div>
 
-<div class="field">
-    <label for="t-group">いちばん近いグループ</label>
-    <select id="t-group" name="mood_group">
-        {% for g in mood_groups %}
-        <option value="{{ g.name }}" {{ 'selected' if form.mood_group == g.name }}>{{ g.name }}</option>
-        {% endfor %}
-    </select>
-</div>
-
-{# 合う気持ち:チェックボックスなので、いくつでも、どのグループからでも選べる。選ばなければ「グループ全体の教え」になる
+{# 合う気持ち:チェックボックスなので、いくつでも、どのグループからでも選べる。1つ以上は選ぶ
    見た目は「今の気持ち」の画面の気持ちボタンと同じ部品(mood-radio / mood-chip)を使っている #}
 <fieldset class="field mood-checks">
-    <legend>特に合う気持ち(いくつでも・ほかのグループの気持ちもOK)</legend>
-    <p class="field-hint">選んだ気持ちが多いときに出ます。何も選ばないと、上のグループのどの気持ちにも出る教えになります。</p>
+    <legend>合う気持ち(1つ以上・いくつでも)</legend>
+    <p class="field-hint">選んだ気持ちが重いときに、この教えが助言の候補になります。</p>
     {% for g in mood_groups %}
     <div class="mood-row">
         <span class="group-name {{ g.key }}">{{ g.name }}</span>
@@ -48,9 +40,10 @@
         <option value="{{ k }}" {{ 'selected' if form.kind == k }}>{{ k }}</option>
         {% endfor %}
     </select>
+    <p class="field-hint">仏教の教えでないもの(ことわざ・家族のことばなど)は「その他」にします。</p>
 </div>
 
 <div class="field">
     <label for="t-source">出典(なくてもOK)</label>
-    <input id="t-source" name="source" maxlength="50" value="{{ form.source }}">
+    <input id="t-source" name="source" maxlength="50" value="{{ form.source }}" placeholder="例:ことわざ">
 </div>
