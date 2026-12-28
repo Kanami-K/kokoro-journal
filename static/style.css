@@ -769,3 +769,41 @@ rt {
     .level-grid { gap: 3px; }
     .level-chip { font-size: 14px; }
 }
+
+/* ===== 12/28 追加:きろく(1回置いたぶんずつ) ===== */
+.record-session { gap: 10px; }
+.record-session-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.record-session-head .record-time { flex: none; width: auto; padding-top: 0; }
+.session-delete {
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid #E3C5B9;
+    border-radius: 999px;
+    background: #FFFFFF;
+    font-family: inherit;
+    font-size: 12px;
+    color: #A15C45;
+    cursor: pointer;
+}
+.session-delete:hover { background: #FBF3F0; }
+/* 1回置いたぶんの箱 */
+.record-entry {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: #FBF8F3;
+}
+.record-entry-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.record-entry-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.record-level-text { font-size: 13px; color: #4A4540; }
+.record-at { font-size: 12px; color: #6B645C; }
+.record-entry-note { margin: 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.record-entry-actions { flex: none; display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.record-entry-actions .mini-link,
+.record-entry-actions .mini-delete { display: inline-flex; align-items: center; min-height: 36px; padding: 0 8px; }
+
+@media (max-width: 640px) {
+    .record-entry-actions { flex-direction: column; gap: 0; }
+}

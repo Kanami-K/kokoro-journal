@@ -6,7 +6,7 @@
 <div class="records-page">
     <div class="heart-head">
         <h1 class="page-title">きろく</h1>
-        <span class="heart-count">気持ちを押すと、編集・削除できます</span>
+        <span class="heart-count">1回置いたぶんずつ、編集・削除できます</span>
     </div>
 
     {% for day in days %}
@@ -22,22 +22,41 @@
         {% for item in day['items'] %}
 
             {% if item.kind == 'session' %}
-            {# 1回分:続けて置いた気持ちを1行に並べ、その下に、もらった助言を出す #}
+            {# 1回分:続けて置いた気持ちと、そのあとにもらった助言(12/28 作り直し)
+               気持ちは「1回置いたぶん」ずつ1つの箱にして、箱ごとに編集・削除できるようにした #}
             <div class="record-session">
-                <div class="record-row">
+                <div class="record-session-head">
                     <span class="record-time">{{ item.time_label }}</span>
-                    <div class="record-moods">
-                        {% for e in item.entries %}
-                        {# 気持ちの丸を押すと、編集の画面へ #}
-                        <a href="{{ url_for('edit_entry', entry_id=e.id) }}"
-                           class="record-mood {{ e.group_key }}" title="編集・削除する">{{ e.mood }} <span class="record-level">{{ e.level }}</span></a>
-                        {% endfor %}
-                    </div>
+                    {# この回の気持ちと助言を、まとめて消す。番号を送るが、サーバーで「自分のものか」を確かめてから消す #}
+                    <form action="{{ url_for('delete_session') }}" method="post" class="inline-form"
+                          onsubmit="return confirm('この回の気持ちと助言を、全部削除しますか?');">
+                        {% for id in item.entry_ids %}<input type="hidden" name="entry_ids" value="{{ id }}">{% endfor %}
+                        {% for id in item.advice_ids %}<input type="hidden" name="advice_ids" value="{{ id }}">{% endfor %}
+                        <button type="submit" class="session-delete">この回をまとめて削除</button>
+                    </form>
                 </div>
 
-                {# ひとことがある気持ちだけ、行の下に出す(for の後ろの if で、絞りこめる) #}
-                {% for e in item.entries if e.note %}
-                <p class="record-note-line"><span class="record-note-mood">{{ e.mood }}</span>{{ e.note }}</p>
+                {# 1回置いたぶん(気持ち・大きさ・時刻・ひとこと)を1つの箱に #}
+                {% for e in item.entries %}
+                <div class="record-entry">
+                    <div class="record-entry-body">
+                        <div class="record-entry-head">
+                            <span class="record-mood {{ e.group_key }}">{{ e.mood }}</span>
+                            <span class="record-level-text">大きさ <b>{{ e.level }}</b></span>
+                            <span class="record-at">{{ e.at.strftime('%H:%M') }}</span>
+                        </div>
+                        {% if e.note %}
+                        <p class="record-entry-note">{{ e.note }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="record-entry-actions">
+                        <a href="{{ url_for('edit_entry', entry_id=e.id) }}" class="mini-link">編集</a>
+                        <form action="{{ url_for('delete_entry', entry_id=e.id) }}" method="post" class="inline-form"
+                              onsubmit='return confirm({{ ("「" ~ e.mood ~ "」を削除しますか?")|tojson }});'>
+                            <button type="submit" class="mini-delete">削除</button>
+                        </form>
+                    </div>
+                </div>
                 {% endfor %}
 
                 {# この1回分でもらった助言 #}

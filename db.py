@@ -177,6 +177,16 @@ def delete_entry(entry):
     db.session.commit()
 
 
+def delete_session(user_id, entry_ids, advice_ids):
+    """きろくの「1回分」(気持ちと助言)を、まとめて消す(12/28)。
+    送られてきた番号のうち、その人のものだけを消す(ほかの人の番号がまざっていても、消さない)"""
+    if entry_ids:
+        Entry.query.filter(Entry.user_id == user_id, Entry.id.in_(entry_ids)).delete(synchronize_session=False)
+    if advice_ids:
+        Advice.query.filter(Advice.user_id == user_id, Advice.id.in_(advice_ids)).delete(synchronize_session=False)
+    db.session.commit()
+
+
 def delete_heart_mood(user_id, mood):
     """こころのなかにある、その気持ちを全部消す(12/28)。
     同じ気持ちは1つの泡にまとめて見せるので、泡の × を押したら、まとめた分を全部消す"""

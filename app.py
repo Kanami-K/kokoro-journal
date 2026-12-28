@@ -366,6 +366,16 @@ def delete_entry(entry_id):
     return redirect(url_for("records"))
 
 
+@app.route("/records/session/delete", methods=["POST"])
+def delete_session():
+    """きろくの「1回分」(気持ちと助言)を、まとめて削除する(POST)(12/28)。
+    番号は画面から送られてくるが、消すのはログインしている人のものだけ(db.delete_session で確かめる)"""
+    entry_ids = request.form.getlist("entry_ids", type=int)
+    advice_ids = request.form.getlist("advice_ids", type=int)
+    repo.delete_session(current_user.id, entry_ids, advice_ids)
+    return redirect(url_for("records"))
+
+
 # ===== 教え =====
 # 12/25 みんなの教えの原本は seed.py にした(直すときは seed.py を直して、再デプロイする)。画面では見るだけ。
 # 12/28 アカウントごとの「自分の教え」を、登録・編集・削除できるようにした(その人にだけ見える)

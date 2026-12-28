@@ -42,9 +42,10 @@ def placed(id, mood, level):
     return SimpleNamespace(id=id, mood=mood, level=level)
 
 
-def advice(hour, minute, mood_group="不安", teaching_obj=None, mood="", weight=0):
-    """テスト用の助言を作る"""
-    return SimpleNamespace(created_at=datetime(2026, 12, 11, hour, minute), mood_group=mood_group,
+def advice(hour, minute, mood_group="不安", teaching_obj=None, mood="", weight=0, id=None):
+    """テスト用の助言を作る(id を決めなければ、時刻から作る)"""
+    return SimpleNamespace(id=id if id is not None else hour * 100 + minute,
+                           created_at=datetime(2026, 12, 11, hour, minute), mood_group=mood_group,
                            teaching=teaching_obj, mood=mood, weight=weight)
 
 
@@ -425,3 +426,13 @@ def test_自分の教え_同じ名前があればエラー():
 def test_みんなの教えでは区分にその他は選べない():
     form = dict(VALID_FORM, kind="その他")
     assert validate_teaching(form) == "区分を選んでください。"
+
+
+# ===== この回をまとめて削除(12/28)=====
+
+def test_1回分には削除のための番号が入る():
+    entries = [entry(1, "不安", 13, 48), entry(2, "疲れた", 13, 51)]
+    advices = [advice(13, 55, id=7)]
+    session = build_daily_records(entries, [], advices)[0]["items"][0]
+    assert session["entry_ids"] == [1, 2]
+    assert session["advice_ids"] == [7]

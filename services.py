@@ -245,6 +245,7 @@ def build_daily_records(entries, resets, advices):
         teaching = advice.teaching   # 教えが削除されていると None になる
         items.append({
             "kind": "advice",
+            "id": advice.id,           # 「この回をまとめて削除」で使う(12/28)
             "at": advice.created_at,
             "mood_group": advice.mood_group,
             "mood": advice.mood,       # いちばん重かった気持ち(12/28。それより前の助言は空)
@@ -328,4 +329,7 @@ def make_session(chunk):
         "time_label": format_time_range(timed[0]["at"], timed[-1]["at"]),
         "entries": list(reversed(chunk["entries"])),   # 新しい順
         "advices": list(reversed(chunk["advices"])),   # 新しい順
+        # 「この回をまとめて削除」で送る番号(12/28)
+        "entry_ids": [e["id"] for e in chunk["entries"]],
+        "advice_ids": [a["id"] for a in chunk["advices"]],
     }
