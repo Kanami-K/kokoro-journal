@@ -91,12 +91,12 @@ def test_疲れのグループ():
 # ===== choose_mood(グループの中で、いちばん多い気持ちを選ぶ)=====
 
 def test_グループの中でいちばん多い気持ちを選ぶ():
-    # 悲しみのグループ:悲しい2つ、さみしい1つ → 悲しい(ほかのグループの「くやしい」は数えない)
-    assert choose_mood(["悲しい", "くやしい", "さみしい", "悲しい"], "悲しみ") == "悲しい"
+    # 悲しみのグループ:悲しい2つ、寂しい1つ → 悲しい(ほかのグループの「悔しい」は数えない)
+    assert choose_mood(["悲しい", "悔しい", "寂しい", "悲しい"], "悲しみ") == "悲しい"
 
 
 def test_グループの中で同じ数なら新しい気持ち():
-    assert choose_mood(["悲しい", "さみしい"], "悲しみ") == "さみしい"
+    assert choose_mood(["悲しい", "寂しい"], "悲しみ") == "寂しい"
 
 
 def test_グループの気持ちがなければNone():
@@ -144,16 +144,16 @@ def test_気持ちに合う教えを先に選ぶ():
     # 悲しみのグループ:全体の教え(仏性)より、「悲しい」に合う芥子の実を選ぶ
     bussho = teaching(1, "一切衆生悉有仏性")
     keshi = teaching(2, "芥子の実", moods=["悲しい"])
-    sabishii = teaching(3, "愛別離苦", moods=["さみしい"])
+    sabishii = teaching(3, "愛別離苦", moods=["寂しい"])
     group = [bussho, keshi, sabishii]
     assert pick_teaching(group, group, mood="悲しい", chooser=first) is keshi
 
 
 def test_気持ちに合う教えがなければグループ全体から選ぶ():
     bussho = teaching(1, "一切衆生悉有仏性")
-    sabishii = teaching(3, "愛別離苦", moods=["さみしい"])
+    sabishii = teaching(3, "愛別離苦", moods=["寂しい"])
     group = [bussho, sabishii]
-    assert pick_teaching(group, group, mood="むなしい", chooser=first) is bussho
+    assert pick_teaching(group, group, mood="虚しい", chooser=first) is bussho
 
 
 def test_ほかのグループの教えでも気持ちに合えば選ぶ():
@@ -253,7 +253,7 @@ def test_日ごとにまとめて新しい日が上():
 
 def test_1回分の気持ちは時刻が違っても1行にまとめる():
     # 13:48〜13:52 に続けて置いた気持ちと、13:55 の助言 → 1回分
-    entries = [entry(1, "もやもや", 13, 48), entry(2, "疲れた", 13, 51), entry(3, "むなしい", 13, 52)]
+    entries = [entry(1, "もやもや", 13, 48), entry(2, "疲れた", 13, 51), entry(3, "虚しい", 13, 52)]
     advices = [advice(13, 55, "悲しみ", teaching(1))]
 
     day = build_daily_records(entries, [], advices)[0]
@@ -263,7 +263,7 @@ def test_1回分の気持ちは時刻が違っても1行にまとめる():
     assert session["kind"] == "session"
     assert session["time_label"] == "13:48〜13:52"
     # 気持ちは新しい順に1行
-    assert [e["mood"] for e in session["entries"]] == ["むなしい", "疲れた", "もやもや"]
+    assert [e["mood"] for e in session["entries"]] == ["虚しい", "疲れた", "もやもや"]
     # 助言は、その1回分の中に入る
     assert len(session["advices"]) == 1
     assert day["entry_count"] == 3

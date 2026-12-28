@@ -14,7 +14,16 @@ body {
 .sad      { --ink: #433B6A; --line: #DEDAEE; --soft: #E6E2F2; --label: #6A5E9A; }
 .confused { --ink: #5A4A1F; --line: #EADFC2; --soft: #F1E8CF; --label: #8A7232; }
 .tired    { --ink: #4A4540; --line: #E2DCD3; --soft: #ECE7DF; --label: #7A7064; }  /* 疲れ(12/16 追加) */
-.calm     { --ink: #2F5240; --line: #D3E5D8; --soft: #DCEBE0; --label: #4E7A5E; }
+.calm     { --ink: #2F5240; --line: #D3E5D8; --soft: #DCEBE0; --label: #4E7A5E; }  /* 穏やか(12/28 おだやか から名前を変更) */
+/* 12/28 追加した大分類 */
+.regret     { --ink: #5A3A52; --line: #E2D6E0; --soft: #EEE3EC; --label: #85607B; }  /* 後悔 */
+.jealousy   { --ink: #6A3442; --line: #E6D3D8; --soft: #F1E1E5; --label: #9A5468; }  /* 嫉妬 */
+.discontent { --ink: #664628; --line: #E8D8C6; --soft: #F2E6D8; --label: #946A43; }  /* 不満 */
+.blank      { --ink: #45464A; --line: #E0E0DC; --soft: #EBEBE7; --label: #6E6F73; }  /* 無 */
+.joy        { --ink: #5E4A12; --line: #EEE0BC; --soft: #F6ECCF; --label: #8C7020; }  /* 喜び */
+.gratitude  { --ink: #6E3A33; --line: #EBD3D0; --soft: #F5E2DF; --label: #A0574D; }  /* 感謝・愛情 */
+.confidence { --ink: #264A5E; --line: #D2DFE8; --soft: #DEE9F0; --label: #4A7590; }  /* 自信・達成感 */
+.curious    { --ink: #28514F; --line: #D2E3E2; --soft: #DDECEB; --label: #477A77; }  /* 好奇心 */
 
 /* ===== 上のヘッダー ===== */
 .header {
@@ -689,3 +698,31 @@ rt {
     font-weight: 700;
 }
 .teaching-actions { justify-content: flex-end; }
+
+/* ===== 12/28 追加:気持ちを2ステップで選ぶ部品(mood_picker.html) ===== */
+.picker-step { margin: 0 0 8px; font-size: 13px; color: #6B645C; }
+.group-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* 大分類のボタン(.mood-picker をつけて、入力欄のラベルの書き方(.field label)より強くする) */
+.mood-picker .group-chip {
+    padding: 9px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+/* 選んだ大分類は、色をこくする */
+.group-radio:checked + .group-chip { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+.group-radio:focus-visible + .group-chip { outline: 2px solid #4F5D8A; outline-offset: 2px; }
+
+/* 気持ちの箱:大分類のボタンの下に、横幅いっぱいで置く */
+.mood-panels { flex-basis: 100%; display: flex; flex-direction: column; margin-top: 14px; }
+.mood-panel { display: none; flex-wrap: wrap; gap: 8px; }   /* ふだんは隠す。選んだ大分類の箱だけ見せる */
+.mood-hint { margin: 0; font-size: 13px; color: #6B645C; }
+.group-radio:checked ~ .mood-panels .mood-hint { display: none; }   /* 大分類を選んだら、案内の文を消す */
+
+@media (max-width: 640px) {
+    .mood-picker .group-chip { padding: 9px 12px; }
+}

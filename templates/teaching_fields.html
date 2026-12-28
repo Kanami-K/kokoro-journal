@@ -15,22 +15,15 @@
     <textarea id="t-message" name="message" rows="3" maxlength="200" required>{{ form.message }}</textarea>
 </div>
 
-{# 合う気持ち:チェックボックスなので、いくつでも、どのグループからでも選べる。1つ以上は選ぶ
-   見た目は「今の気持ち」の画面の気持ちボタンと同じ部品(mood-radio / mood-chip)を使っている #}
+{# 合う気持ち:いくつでも、どの大分類からでも選べる(チェックボックス)。1つ以上は選ぶ
+   12/28 「大分類 → 気持ち」の2ステップで選ぶ部品(mood_picker.html)を使う。
+   ほかの大分類に切りかえても、選んだ気持ちは選んだまま(見えなくなるだけ)。選んである大分類には「●」がつく #}
 <fieldset class="field mood-checks">
     <legend>合う気持ち(1つ以上・いくつでも)</legend>
-    <p class="field-hint">選んだ気持ちが重いときに、この教えが助言の候補になります。</p>
-    {% for g in mood_groups %}
-    <div class="mood-row">
-        <span class="group-name {{ g.key }}">{{ g.name }}</span>
-        {% for mood in g.moods %}
-        <input type="checkbox" name="moods" value="{{ mood }}"
-               id="t-mood-{{ g.key }}-{{ loop.index }}" class="mood-radio"
-               {{ 'checked' if mood in form.moods }}>
-        <label for="t-mood-{{ g.key }}-{{ loop.index }}" class="mood-chip {{ g.key }}">{{ mood }}</label>
-        {% endfor %}
-    </div>
-    {% endfor %}
+    <p class="field-hint">選んだ気持ちが重いときに、この教えが助言の候補になります。ほかの大分類の気持ちも、続けて選べます。</p>
+    {% with picker_id="teach", input_type="checkbox", input_name="moods", selected=form.moods %}
+        {% include "mood_picker.html" %}
+    {% endwith %}
 </fieldset>
 
 <div class="field">

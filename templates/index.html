@@ -15,17 +15,11 @@
         <form action="{{ url_for('add_entry') }}" method="post">
             <fieldset class="moods">
                 <legend class="sr-only">気持ちを選ぶ</legend>
-                {% for group in mood_groups %}
-                <div class="mood-row">
-                    <span class="group-name {{ group.key }}">{{ group.name }}</span>
-                    {% for mood in group.moods %}
-                    <input type="radio" name="mood" value="{{ mood }}"
-                           id="mood-{{ group.key }}-{{ loop.index }}" class="mood-radio">
-                    <label for="mood-{{ group.key }}-{{ loop.index }}"
-                           class="mood-chip {{ group.key }}">{{ mood }}</label>
-                    {% endfor %}
-                </div>
-                {% endfor %}
+                {# 12/28 大分類 → 気持ち の2ステップで選ぶ部品(mood_picker.html)を読み込む #}
+                {% with picker_id="new", input_type="radio", input_name="mood",
+                        selected=[selected_mood] if selected_mood else [] %}
+                    {% include "mood_picker.html" %}
+                {% endwith %}
             </fieldset>
 
             <label for="note" class="note-label">ひとこと(なくてもOK)</label>

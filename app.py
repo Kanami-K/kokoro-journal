@@ -73,6 +73,7 @@ with app.app_context(), startup_lock():
     repo.ensure_teaching_columns()  # 前から使っているデータベースに「読みがな」「合う気持ち」の列を足す
     repo.ensure_owner_columns()     # 気持ち・リセット・助言に「誰のものか」の列を足す(12/26)
     repo.give_orphans_to_first_user()  # 持ち主のない古いデータを、最初のアカウントのものにする(12/26)
+    repo.rename_old_moods()         # 名前を変えた気持ち(こわい→怖い など)を書きかえる(12/28)
     # 教えを原本(seed.py)に合わせる。サーバーでは python seed.py を打てないので、起動のたびに自動でする
     # (python seed.py --dry-run でお試しするときは、ここは飛ばす)
     if os.environ.get("UTAKATA_SKIP_SEED") != "1":
@@ -173,7 +174,7 @@ def privacy():
 
 # ===== こころのなか =====
 
-def render_index(error=None):
+def render_index(error=None, selected_mood=""):
     """こころのなか の画面を表示する"""
     bubbles = []
     for entry in repo.get_heart_entries(current_user.id):
@@ -190,6 +191,7 @@ def render_index(error=None):
         bubbles=bubbles,
         heart_class=services.heart_size_class(len(bubbles)),   # 泡が多いときは小さくする
         error=error,
+        selected_mood=selected_mood,   # エラーのとき、選んでいた気持ちを選んだままにする(12/28)
     )
 
 
@@ -205,7 +207,7 @@ def add_entry():
 
     error = services.validate_entry(mood, note)
     if error:
-        return render_index(error=error)
+        return render_index(error=error, selected_mood=mood)
 
     repo.add_entry(current_user.id, mood, note)
     return redirect(url_for("index"))

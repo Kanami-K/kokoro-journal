@@ -3,6 +3,7 @@
 from sqlalchemy import inspect, text
 
 from models import db, User, Entry, Reset, Teaching, Advice
+from moods import MOOD_RENAMES, GROUP_RENAMES, find_group
 from clock import now_jst   # 今の日本時間(12/26)
 
 
@@ -54,6 +55,27 @@ def give_orphans_to_first_user():
             text(f"UPDATE {table} SET user_id = :user_id WHERE user_id IS NULL"),
             {"user_id": first_user.id},
         )
+    db.session.commit()
+
+
+def rename_old_moods():
+    """名前を変えた気持ち(こわい→怖い など)を、データベースの中でも新しい名前に書きかえる(12/28)。
+    何回実行しても大丈夫(古い名前がなくなれば、何も変わらない)。
+    みんなの教えは seed.py の原本合わせで直るので、ここでは「自分の教え」だけを直す"""
+    for old, new in MOOD_RENAMES.items():
+        Entry.query.filter_by(mood=old).update({"mood": new})
+    for old, new in GROUP_RENAMES.items():
+        Advice.query.filter_by(mood_group=old).update({"mood_group": new})
+
+    # 自分の教え:合う気持ちは "悲しい,さみしい" のように1つの文字なので、1つずつ取り出して直す
+    for teaching in Teaching.query.filter(Teaching.user_id.isnot(None)).all():
+        new_moods = [MOOD_RENAMES.get(mood, mood) for mood in teaching.mood_list]
+        if new_moods != teaching.mood_list:
+            teaching.moods = ",".join(new_moods)
+        # グループの名前が今の一覧にないとき(例:おだやか)は、最初の気持ちのグループにする
+        first_group = find_group(new_moods[0]) if new_moods else None
+        if teaching.mood_group in GROUP_RENAMES and first_group:
+            teaching.mood_group = first_group["name"]
     db.session.commit()
 
 
@@ -186,7 +208,7 @@ def add_my_teaching(user_id, form):
         mood_group=form["mood_group"],
         kind=form["kind"],
         source=form["source"],
-        moods=",".join(form["moods"]),   # リスト → "悲しい,さみしい" のような1つの文字にする
+        moods=",".join(form["moods"]),   # リスト → "悲しい,寂しい" のような1つの文字にする
     ))
     db.session.commit()
 

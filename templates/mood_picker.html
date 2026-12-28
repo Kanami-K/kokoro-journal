@@ -1,0 +1,57 @@
+{# 気持ちを選ぶ部品(12/28 追加)。「大分類を選ぶ → その中の気持ちを選ぶ」の2ステップ。
+   使う側で、次の値を決めてから include する:
+     picker_id   … この部品の名前(1つの画面に2つ置いても、名前がぶつからないように)
+     input_type  … "radio"(気持ちを1つ選ぶ)か "checkbox"(いくつでも選ぶ)
+     input_name  … 送るときの名前(気持ちを置く画面は "mood"、自分の教えは "moods")
+     selected    … 最初から選んでおく気持ちのリスト(なければ空のリスト [])
+     mood_groups … 14の大分類の一覧
+
+   しくみ(JavaScriptなし):
+     大分類のボタンは、見えないラジオボタン + ラベル。押すと、そのラジオボタンに✓が入る。
+     CSS で「✓が入った大分類の、気持ちの箱だけを見せる」と書いている(下の <style>)。 #}
+
+{# 最初に開いておく大分類:選んである気持ちがあれば、その気持ちの大分類 #}
+{% set ns = namespace(open_key="") %}
+{% for g in mood_groups %}
+    {% for mood in g.moods %}
+        {% if mood in selected and not ns.open_key %}{% set ns.open_key = g.key %}{% endif %}
+    {% endfor %}
+{% endfor %}
+
+<style>
+    {# ✓が入った大分類の、気持ちの箱だけを見せる(大分類ごとに1行ずつ作る) #}
+    {% for g in mood_groups %}
+    #{{ picker_id }}-g-{{ g.key }}:checked ~ .mood-panels .mood-panel.{{ g.key }} { display: flex; }
+    {# いくつでも選ぶとき:中の気持ちが選ばれている大分類に「●」をつけて、閉じていても分かるようにする
+       (:has は新しめのブラウザの機能。古いブラウザでは●が出ないだけで、選ぶことはできる) #}
+    #{{ picker_id }}-picker:has(.mood-panel.{{ g.key }} input:checked) label[for="{{ picker_id }}-g-{{ g.key }}"]::after { content: " ●"; }
+    {% endfor %}
+</style>
+
+<div class="mood-picker" id="{{ picker_id }}-picker">
+    <p class="picker-step"><b>1.</b> いちばん近いものを選ぶ</p>
+    <div class="group-chips">
+        {% for g in mood_groups %}
+        {# 大分類のボタン。name をそろえて、1つだけ選べるようにする(この値はサーバーには使わない) #}
+        <input type="radio" name="{{ picker_id }}-group" id="{{ picker_id }}-g-{{ g.key }}"
+               class="mood-radio group-radio" {{ 'checked' if g.key == ns.open_key }}>
+        <label for="{{ picker_id }}-g-{{ g.key }}" class="group-chip {{ g.key }}">{{ g.name }}</label>
+        {% endfor %}
+
+        {# 気持ちの箱。大分類のボタンと同じ並びの中に置く(CSSの「~」で、✓の入った大分類から見つけられるように) #}
+        <div class="mood-panels">
+            <p class="picker-step"><b>2.</b> その中から選ぶ</p>
+            <p class="mood-hint">上の大分類を押すと、気持ちが出ます。</p>
+            {% for g in mood_groups %}
+            <div class="mood-panel {{ g.key }}">
+                {% for mood in g.moods %}
+                <input type="{{ input_type }}" name="{{ input_name }}" value="{{ mood }}"
+                       id="{{ picker_id }}-m-{{ g.key }}-{{ loop.index }}" class="mood-radio"
+                       {{ 'checked' if mood in selected }}>
+                <label for="{{ picker_id }}-m-{{ g.key }}-{{ loop.index }}" class="mood-chip {{ g.key }}">{{ mood }}</label>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>

@@ -78,7 +78,7 @@ def choose_group(moods):
 def choose_mood(moods, group_name):
     """こころのなかの気持ちのリスト(古い順)から、決まったグループの中で、いちばん多い気持ちを返す。
     同じ数の気持ちがあれば、いちばん新しい気持ちにする(choose_group と同じルール)。
-    例:["悲しい", "くやしい", "さみしい", "悲しい"] と "悲しみ" → "悲しい"
+    例:["悲しい", "悔しい", "寂しい", "悲しい"] と "悲しみ" → "悲しい"
     そのグループの気持ちが1つもなければ None を返す。"""
     group = find_group_by_name(group_name)
     if group is None:
