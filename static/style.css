@@ -586,3 +586,61 @@ rt {
 /* 下のフッター */
 .footer { padding: 24px 40px 40px; text-align: center; font-size: 13px; }
 .footer a { color: #6B645C; }
+
+
+/* ===== 12/28 追加:スマホ対応 ===== */
+
+/* 入力欄の文字は16px以上にする。
+   iPhone は16pxより小さい入力欄を押すと、画面を自動で拡大してしまうため */
+.note-input,
+.field input,
+.field select,
+.field textarea { font-size: 16px; }
+
+/* 画面の幅が640px以下(スマホ)のときだけ、ここから下が効く(メディアクエリ) */
+@media (max-width: 640px) {
+    /* ヘッダー:アプリ名の下に副題、その下にメニューを1行で並べる */
+    .header { padding: 14px 16px 10px; gap: 8px; }
+    .app-name { font-size: 20px; }
+    .app-sub { display: block; margin: 2px 0 0; font-size: 11px; }
+    .nav { width: 100%; gap: 2px; flex-wrap: wrap; }
+    .nav a { padding: 10px 12px; font-size: 15px; white-space: nowrap; }
+    .nav-user { display: none; }      /* せまい画面では「○○ さん」を出さない(メニューを1行に収めるため) */
+    .nav .inline-form { margin-left: auto; }   /* ログアウトは右はしに */
+    .nav-logout { white-space: nowrap; padding: 10px 4px; }
+
+    /* 真ん中:左右の余白を小さくして、画面の幅を広く使う */
+    .main { padding: 20px 14px 8px; }
+    .columns { gap: 24px; }
+    .card { padding: 20px 16px; border-radius: 20px; }
+    .page-title { font-size: 22px; }
+
+    /* 気持ち:指で押しやすい大きさに */
+    .moods { gap: 14px; }
+    .mood-row { gap: 6px; }
+    .group-name { width: 100%; }      /* グループ名は1行使って、気持ちをその下に並べる */
+    .mood-chip { padding: 9px 14px; font-size: 15px; }
+
+    /* こころ:画面の幅いっぱいの丸にする */
+    .heart { width: 100%; padding: 36px; }
+    .heart-head h2 { font-size: 22px; }
+    .heart-buttons { width: 100%; gap: 10px; }
+    .heart-buttons form { flex: 1 1 100%; display: flex; }   /* ボタンを1つずつ、幅いっぱいに縦に並べる */
+    .btn-advice, .btn-outline { flex: 1; }
+
+    /* 助言 */
+    .advice-card { padding: 32px 20px; border-radius: 22px; }
+    .advice-name { font-size: 34px; }
+    .advice-message { font-size: 17px; }
+
+    /* きろく:時刻を上の行に出して、気持ちとひとことを幅いっぱいに */
+    .day-card { padding: 18px 14px; border-radius: 20px; }
+    .record-row { flex-wrap: wrap; gap: 6px; }
+    .record-time { flex: 0 0 100%; width: auto; padding-top: 0; }
+    .record-note-line { margin-left: 0; }
+
+    /* 教えの一覧 */
+    .teaching-item { padding: 16px; }
+
+    .footer { padding: 16px 16px 32px; }
+}
