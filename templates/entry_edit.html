@@ -21,6 +21,11 @@
                 {% endwith %}
             </fieldset>
 
+            {# 12/28 気持ちの大きさ。今の大きさを、最初から選んでおく #}
+            {% with picker_id="edit", selected_level=form.level %}
+                {% include "level_picker.html" %}
+            {% endwith %}
+
             <label for="note" class="note-label">ひとこと(なくてもOK)</label>
             <textarea id="note" name="note" rows="3" maxlength="200" class="note-input">{{ form.note }}</textarea>
 

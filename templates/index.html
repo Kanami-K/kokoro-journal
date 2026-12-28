@@ -22,6 +22,11 @@
                 {% endwith %}
             </fieldset>
 
+            {# 12/28 気持ちの大きさ(1〜10)を選ぶ部品(level_picker.html) #}
+            {% with picker_id="new" %}
+                {% include "level_picker.html" %}
+            {% endwith %}
+
             <label for="note" class="note-label">ひとこと(なくてもOK)</label>
             <textarea id="note" name="note" rows="3" maxlength="200" class="note-input"></textarea>
 
@@ -36,16 +41,19 @@
             <span class="heart-count">{{ today }}・{{ bubbles|length }}つの気持ち</span>
         </div>
 
-        {# heart_class:泡が多いときに、泡を小さくするためのクラス(services.heart_size_class で決める) #}
+        {# heart_class:泡が多いときに、すき間をせまくするためのクラス(services.heart_size_class で決める) #}
         <div class="heart {{ heart_class }}">
             {% for b in bubbles %}
-                {# 泡。title は、カーソルを合わせたときに「ひとこと」が出るようにするため #}
-                <div class="bubble {{ b.group_key }} size-{{ loop.index0 % 5 }}" title="{{ b.note }}">
-                    <span class="bubble-text">{{ b.mood }}</span>
-                    {# 泡を消す × ボタン。back=heart で、消したあとに こころのなか に戻る #}
-                    <form action="{{ url_for('delete_entry', entry_id=b.id) }}" method="post"
-                          class="bubble-delete-form" onsubmit="return confirm('「{{ b.mood }}」を消しますか?');">
-                        <input type="hidden" name="back" value="heart">
+                {# 泡。12/28 同じ気持ちは1つにまとめ、大きさの合計で泡の大きさを決める(直径は services.bubble_diameter)
+                   title は、カーソルを合わせたときに「ひとこと」が出るようにするため #}
+                <div class="bubble {{ b.group_key }}" title="{{ b.note }}"
+                     style="width: {{ b.diameter }}px; height: {{ b.diameter }}px; font-size: {{ b.font_size }}px;">
+                    <span class="bubble-text">{{ b.mood }}<span class="bubble-total">{{ b.total }}</span></span>
+                    {# 泡を消す × ボタン。まとめた分(同じ気持ち)を全部消す #}
+                    {% set question = "「" ~ b.mood ~ "」" ~ ("(" ~ b.count ~ "回分)" if b.count > 1 else "") ~ "を消しますか?" %}
+                    <form action="{{ url_for('delete_heart_mood') }}" method="post"
+                          class="bubble-delete-form" onsubmit='return confirm({{ question|tojson }});'>
+                        <input type="hidden" name="mood" value="{{ b.mood }}">
                         <button type="submit" class="bubble-delete" aria-label="「{{ b.mood }}」を消す">×</button>
                     </form>
                 </div>
@@ -53,6 +61,20 @@
                 <p class="heart-empty">まだ からっぽ。<br>今の気持ちを置いてみよう。</p>
             {% endfor %}
         </div>
+
+        {# 12/28 こころの中の気持ちの割合(重い順)。棒の色は、その気持ちの大分類の色 #}
+        {% if ratios %}
+        <div class="ratio-card">
+            <p class="ratio-title">こころの中の気持ちの割合</p>
+            {% for r in ratios %}
+            <div class="ratio-row {{ r.group_key }}">
+                <span class="ratio-mood">{{ r.mood }}</span>
+                <span class="ratio-bar" aria-hidden="true"><span class="ratio-fill" style="width: {{ r.percent }}%;"></span></span>
+                <span class="ratio-percent">{{ r.percent }}%</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
 
         <div class="heart-buttons">
             {# 助言をもらう:教えを選んで記録するので POST #}

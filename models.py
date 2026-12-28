@@ -38,6 +38,8 @@ class Entry(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     mood = db.Column(db.String(20), nullable=False)
     note = db.Column(db.String(200), nullable=False, default="")
+    # 気持ちの大きさ(12/28 追加)。1(ちょっと)〜10(とても強い)。前からあるきろくは、まん中の5にする
+    level = db.Column(db.Integer, nullable=False, default=5)
     created_at = db.Column(db.DateTime, nullable=False, default=now_jst)
     # 誰のものか(users の id)。12/26 追加
     #   nullable=True:前から使っているデータベースには、持ち主のない古いデータがあるため(起動のときに持ち主を決める)
@@ -102,6 +104,9 @@ class Advice(db.Model):
     teaching_id = db.Column(db.Integer, db.ForeignKey("teachings.id"), nullable=False)
     # 助言をもらったとき、いちばん多かった気持ちのグループ
     mood_group = db.Column(db.String(10), nullable=False)
+    # いちばん重かった気持ちと、その重さ(12/28 追加)。それより前の助言は、空と0
+    mood = db.Column(db.String(20), nullable=False, default="")
+    weight = db.Column(db.Integer, nullable=False, default=0)
     created_at = db.Column(db.DateTime, nullable=False, default=now_jst)
     # 誰のものか(users の id)。12/26 追加
     #   nullable=True:前から使っているデータベースには、持ち主のない古いデータがあるため(起動のときに持ち主を決める)

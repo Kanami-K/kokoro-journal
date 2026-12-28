@@ -24,7 +24,9 @@
     #{{ picker_id }}-g-{{ g.key }}:checked ~ .mood-panels .mood-panel.{{ g.key }} { display: flex; }
     {# いくつでも選ぶとき:中の気持ちが選ばれている大分類に「●」をつけて、閉じていても分かるようにする
        (:has は新しめのブラウザの機能。古いブラウザでは●が出ないだけで、選ぶことはできる) #}
+    {% if input_type == "checkbox" %}
     #{{ picker_id }}-picker:has(.mood-panel.{{ g.key }} input:checked) label[for="{{ picker_id }}-g-{{ g.key }}"]::after { content: " ●"; }
+    {% endif %}
     {% endfor %}
 </style>
 
@@ -45,7 +47,8 @@
             {% for g in mood_groups %}
             <div class="mood-panel {{ g.key }}">
                 {% for mood in g.moods %}
-                <input type="{{ input_type }}" name="{{ input_name }}" value="{{ mood }}"
+                {# data-group:JavaScript で、選んだ気持ちの大分類の色を使うため #}
+                <input type="{{ input_type }}" name="{{ input_name }}" value="{{ mood }}" data-group="{{ g.key }}"
                        id="{{ picker_id }}-m-{{ g.key }}-{{ loop.index }}" class="mood-radio"
                        {{ 'checked' if mood in selected }}>
                 <label for="{{ picker_id }}-m-{{ g.key }}-{{ loop.index }}" class="mood-chip {{ g.key }}">{{ mood }}</label>
@@ -54,4 +57,11 @@
             {% endfor %}
         </div>
     </div>
+
+    {# いくつでも選ぶとき:選んでいる気持ちの一覧。押すたびに JavaScript(static/app.js)が書きかえる #}
+    {% if input_type == "checkbox" %}
+    <p class="picker-summary" data-picker-summary aria-live="polite">
+        選んでいる気持ち:{{ selected|join('・') if selected else 'まだありません' }}
+    </p>
+    {% endif %}
 </div>

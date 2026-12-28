@@ -5,8 +5,12 @@
 {% from "macros.html" import ruby_name %}
 
 <div class="advice-page">
-    {# 助言をもらったときに、いちばん多かった気持ちのグループ #}
-    <p class="advice-lead">「{{ advice.mood_group }}」の気持ちが多かったあなたへ</p>
+    {# 12/28 いちばん重かった気持ち。それより前の助言は、いちばん多かったグループを出す #}
+    {% if advice.mood %}
+        <p class="advice-lead">「{{ advice.mood }}」がいちばん重かったあなたへ</p>
+    {% else %}
+        <p class="advice-lead">「{{ advice.mood_group }}」の気持ちが多かったあなたへ</p>
+    {% endif %}
 
     <article class="advice-card">
         {# 自分で登録した教えなら「自分の教え」と出す(12/28) #}

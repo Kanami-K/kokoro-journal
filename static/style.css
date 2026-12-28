@@ -173,12 +173,7 @@ body {
     font-weight: 700;
     text-align: center;
 }
-/* 泡の大きさ5種類 */
-.size-0 { width: 104px; height: 104px; font-size: 16px; }
-.size-1 { width: 84px;  height: 84px; }
-.size-2 { width: 76px;  height: 76px; }
-.size-3 { width: 88px;  height: 88px; }
-.size-4 { width: 70px;  height: 70px; font-size: 13px; }
+/* 泡の大きさ:12/28 から合計で決める(下の「気持ちの大きさ・泡の大きさ」) */
 
 .heart-empty { margin: 0; text-align: center; color: #6B645C; line-height: 1.8; }
 
@@ -487,14 +482,10 @@ rt {
 
 /* ===== 段階④-4で追加:泡が多いときは小さくする ===== */
 .heart-many { gap: 6px; padding: 48px; }
-.heart-many .bubble { width: 62px; height: 62px; font-size: 12px; }
 .heart-crowded { gap: 4px; padding: 44px; }
 .heart-crowded .bubble {
-    width: 50px;
-    height: 50px;
     padding: 0 4px;
     box-sizing: border-box;
-    font-size: 10px;
     line-height: 1.15;
     overflow-wrap: anywhere;   /* 「ぐちゃぐちゃ」のような長い気持ちは、泡の中で折り返す */
 }
@@ -725,4 +716,56 @@ rt {
 
 @media (max-width: 640px) {
     .mood-picker .group-chip { padding: 9px 12px; }
+}
+
+/* ===== 12/28 追加:気持ちの大きさ・泡の大きさ・割合のグラフ ===== */
+/* 泡:大きさは HTML の style で1つずつ決める(合計が大きいほど大きい)。文字は中で折り返す */
+.bubble { box-sizing: border-box; padding: 0 6px; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
+.bubble-text { display: flex; flex-direction: column; align-items: center; }
+.bubble-total { font-size: 0.8em; font-weight: 500; opacity: 0.8; }
+
+/* 大きさを選ぶ部品 */
+.level-picker { border: none; margin: 18px 0 0; padding: 0; }
+.level-legend { display: flex; justify-content: space-between; align-items: baseline; width: 100%; padding: 0; margin-bottom: 10px; font-size: 15px; font-weight: 700; }
+.level-now { font-weight: 500; color: #6B645C; }
+.level-now b { font-size: 22px; color: #2E2B28; }
+.level-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
+.level-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid #E4DDD1;
+    background: #FFFFFF;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.level-chip:hover { background: #F7F3EC; }
+.level-radio:checked + .level-chip { background: #2E2B28; border-color: #2E2B28; color: #FFFFFF; }
+.level-radio:focus-visible + .level-chip { outline: 2px solid #4F5D8A; outline-offset: 2px; }
+.level-scale { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: #6B645C; }
+.level-preview { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: #F7F3EC; }
+.level-preview-box { flex: none; width: 112px; height: 112px; display: flex; align-items: center; justify-content: center; }
+.level-preview-bubble { transition: width 0.2s, height 0.2s; }   /* 大きさが変わるとき、なめらかに */
+
+/* 自分の教え:選んでいる気持ちの一覧 */
+.picker-summary { margin: 12px 0 0; font-size: 13px; color: #4A4540; }
+
+/* こころの中の気持ちの割合 */
+.ratio-card { width: 100%; box-sizing: border-box; padding: 14px 18px; border-radius: 18px; background: #FFFFFF; box-shadow: 0 2px 10px rgba(60, 50, 40, 0.06); display: flex; flex-direction: column; gap: 8px; }
+.ratio-title { margin: 0; font-size: 14px; font-weight: 700; }
+.ratio-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.ratio-mood { flex: 0 0 88px; overflow-wrap: anywhere; }
+.ratio-bar { flex: 1; height: 10px; border-radius: 999px; background: #F1ECE3; overflow: hidden; }
+.ratio-fill { display: block; height: 100%; border-radius: 999px; background: var(--label); }   /* 色は大分類の色 */
+.ratio-percent { flex: 0 0 40px; text-align: right; color: #4A4540; }
+
+/* きろく:気持ちの大きさ */
+.record-level { font-size: 0.85em; font-weight: 500; opacity: 0.8; }
+
+@media (max-width: 640px) {
+    .level-grid { gap: 3px; }
+    .level-chip { font-size: 14px; }
 }

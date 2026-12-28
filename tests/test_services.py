@@ -6,8 +6,11 @@ from types import SimpleNamespace
 
 from services import (
     heart_size_class,
-    choose_group,
-    choose_mood,
+    merge_heart,
+    choose_heaviest,
+    bubble_diameter,
+    bubble_font_size,
+    heart_ratios,
     pick_teaching,
     validate_entry,
     validate_teaching,
@@ -29,14 +32,20 @@ def teaching(id, name="無常", reading="むじょう", message="今の不安も
     return SimpleNamespace(id=id, name=name, reading=reading, message=message, mood_list=list(moods))
 
 
-def entry(id, mood, hour, minute, second=0, note=""):
-    """テスト用の気持ちを作る(12月11日の、指定した時刻)"""
-    return SimpleNamespace(id=id, mood=mood, note=note, created_at=datetime(2026, 12, 11, hour, minute, second))
+def entry(id, mood, hour, minute, second=0, note="", level=5):
+    """テスト用の気持ちを作る(12月11日の、指定した時刻)。level:気持ちの大きさ"""
+    return SimpleNamespace(id=id, mood=mood, note=note, level=level, created_at=datetime(2026, 12, 11, hour, minute, second))
 
 
-def advice(hour, minute, mood_group="不安", teaching_obj=None):
+def placed(id, mood, level):
+    """テスト用:こころのなかに置いた気持ち(番号・気持ち・大きさだけ)"""
+    return SimpleNamespace(id=id, mood=mood, level=level)
+
+
+def advice(hour, minute, mood_group="不安", teaching_obj=None, mood="", weight=0):
     """テスト用の助言を作る"""
-    return SimpleNamespace(created_at=datetime(2026, 12, 11, hour, minute), mood_group=mood_group, teaching=teaching_obj)
+    return SimpleNamespace(created_at=datetime(2026, 12, 11, hour, minute), mood_group=mood_group,
+                           teaching=teaching_obj, mood=mood, weight=weight)
 
 
 # 正しい入力の見本(テストごとに一部だけ変えて使う)
@@ -65,51 +74,61 @@ def test_泡が15個からはいちばん小さく():
     assert heart_size_class(15) == "heart-crowded"
 
 
-# ===== choose_group(いちばん多いグループを選ぶ)=====
+# ===== merge_heart / choose_heaviest(同じ気持ちをまとめて、いちばん重い気持ちを選ぶ)12/28 =====
 
-def test_いちばん多いグループを選ぶ():
-    # 不安のグループ2つ、怒りのグループ1つ → 不安
-    assert choose_group(["不安", "そわそわ", "イライラ"]) == "不安"
-
-
-def test_同じ数なら新しい気持ちのグループを選ぶ():
-    # 不安1つ、怒り1つ → 新しい方(怒り)
-    assert choose_group(["心配", "イライラ"]) == "怒り"
+def test_同じ気持ちは大きさを足して1つにまとめる():
+    merged = merge_heart([placed(1, "不安", 3), placed(2, "イライラ", 6), placed(3, "不安", 5)])
+    assert [(m["mood"], m["total"], m["count"]) for m in merged] == [("不安", 8, 2), ("イライラ", 6, 1)]
+    assert merged[0]["entry_ids"] == [1, 3]
 
 
-def test_もやもやは混乱で焦りは不安():
-    # 12/16 のなかま分けの見直し
-    assert choose_group(["もやもや"]) == "混乱"
-    assert choose_group(["焦り"]) == "不安"
+def test_いちばん重い気持ちを選ぶ():
+    merged = merge_heart([placed(1, "不安", 3), placed(2, "イライラ", 6), placed(3, "不安", 5)])
+    assert choose_heaviest(merged)["mood"] == "不安"   # 不安 3+5=8 > イライラ 6
 
 
-def test_疲れのグループ():
-    # 疲れた・しんどい は、新しく作った「疲れ」のグループ
-    assert choose_group(["疲れた", "しんどい", "不安"]) == "疲れ"
+def test_同じ重さなら初めに置いた方を選ぶ():
+    merged = merge_heart([placed(1, "悲しい", 4), placed(2, "疲れた", 4)])
+    assert choose_heaviest(merged)["mood"] == "悲しい"
 
 
-# ===== choose_mood(グループの中で、いちばん多い気持ちを選ぶ)=====
-
-def test_グループの中でいちばん多い気持ちを選ぶ():
-    # 悲しみのグループ:悲しい2つ、寂しい1つ → 悲しい(ほかのグループの「悔しい」は数えない)
-    assert choose_mood(["悲しい", "悔しい", "寂しい", "悲しい"], "悲しみ") == "悲しい"
-
-
-def test_グループの中で同じ数なら新しい気持ち():
-    assert choose_mood(["悲しい", "寂しい"], "悲しみ") == "寂しい"
-
-
-def test_グループの気持ちがなければNone():
-    assert choose_mood(["イライラ"], "悲しみ") is None
+def test_回数が多くても軽ければ選ばれない():
+    # 不安を3回(合計3)より、イライラ1回(大きさ9)の方が重い
+    merged = merge_heart([placed(1, "不安", 1), placed(2, "不安", 1), placed(3, "不安", 1), placed(4, "イライラ", 9)])
+    assert choose_heaviest(merged)["mood"] == "イライラ"
 
 
 def test_気持ちがないときはNone():
-    assert choose_group([]) is None
+    assert choose_heaviest(merge_heart([])) is None
 
 
-def test_一覧にない気持ちは数えない():
-    # 「ねむい」は一覧にないので数えない → 不安
-    assert choose_group(["ねむい", "不安"]) == "不安"
+# ===== 泡の大きさ・グラフ(12/28)=====
+
+def test_合計が大きいほど泡は大きい():
+    assert bubble_diameter(1, 1) < bubble_diameter(8, 1) < bubble_diameter(30, 1)
+
+
+def test_泡の大きさには上限がある():
+    assert bubble_diameter(1000, 1) == 150
+
+
+def test_泡が多いときは全体を小さくする():
+    assert bubble_diameter(5, 11) < bubble_diameter(5, 7) < bubble_diameter(5, 1)
+
+
+def test_泡の文字の大きさは11から16():
+    assert bubble_font_size(40) == 11
+    assert bubble_font_size(150) == 16
+
+
+def test_割合は重い順でパーセント():
+    merged = merge_heart([placed(1, "悲しい", 2), placed(2, "不安", 3), placed(3, "イライラ", 6), placed(4, "不安", 5), placed(5, "疲れた", 4)])
+    rows = heart_ratios(merged)
+    assert [(r["mood"], r["percent"]) for r in rows] == [("不安", 40), ("イライラ", 30), ("疲れた", 20), ("悲しい", 10)]
+
+
+def test_気持ちがなければ割合は空():
+    assert heart_ratios([]) == []
 
 
 # ===== pick_teaching(教えを選ぶ)=====
@@ -187,6 +206,20 @@ def test_ひとことが201文字ならエラー():
     assert validate_entry("不安", "あ" * 201) == "ひとことは200文字までにしてください。"
 
 
+def test_大きさが1から10ならOK():
+    assert validate_entry("不安", "", 1) is None
+    assert validate_entry("不安", "", 10) is None
+
+
+def test_大きさが0や11ならエラー():
+    assert validate_entry("不安", "", 0) == "大きさは1〜10から選んでください。"
+    assert validate_entry("不安", "", 11) == "大きさは1〜10から選んでください。"
+
+
+def test_大きさがないならエラー():
+    assert validate_entry("不安", "", None) == "大きさは1〜10から選んでください。"
+
+
 # ===== validate_teaching(教えの入力チェック)=====
 
 def test_正しい入力ならNone():
@@ -244,8 +277,8 @@ def test_同じ分なら時刻は1つだけ():
 
 def test_日ごとにまとめて新しい日が上():
     entries = [
-        SimpleNamespace(id=1, mood="不安", note="", created_at=datetime(2026, 12, 10, 9, 0)),
-        SimpleNamespace(id=2, mood="感謝", note="", created_at=datetime(2026, 12, 11, 9, 0)),
+        SimpleNamespace(id=1, mood="不安", note="", level=5, created_at=datetime(2026, 12, 10, 9, 0)),
+        SimpleNamespace(id=2, mood="感謝", note="", level=5, created_at=datetime(2026, 12, 11, 9, 0)),
     ]
     days = build_daily_records(entries, [], [])
     assert [day["label"] for day in days] == ["12月11日(金)", "12月10日(木)"]

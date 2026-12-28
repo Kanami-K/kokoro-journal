@@ -1,0 +1,32 @@
+{# 気持ちの大きさを選ぶ部品(12/28 追加)。1(ちょっと)〜10(とても強い)
+   使う側で、次の値を決めてから include する:
+     picker_id      … この部品の名前(id がぶつからないように)
+     selected_level … 最初に選んでおく大きさ
+     levels         … 選べる大きさ(1〜10)
+     level_sizes    … 大きさごとの見本の泡の直径(px)
+   JavaScript(static/app.js)があると、押すたびに見本の泡の大きさと「○○の大きさ」が変わる。
+   なくても、大きさを選んで送ることはできる #}
+<fieldset class="level-picker" data-level-picker data-sizes='{{ level_sizes|tojson }}'>
+    <legend class="level-legend">
+        <span><span data-level-mood>気持ち</span>の大きさ</span>
+        <span class="level-now"><b data-level-value>{{ selected_level }}</b> / 10</span>
+    </legend>
+
+    <div class="level-grid">
+        {% for n in levels %}
+        <input type="radio" name="level" value="{{ n }}" id="{{ picker_id }}-lv-{{ n }}"
+               class="mood-radio level-radio" {{ 'checked' if n == selected_level }}>
+        <label for="{{ picker_id }}-lv-{{ n }}" class="level-chip" aria-label="大きさ {{ n }}">{{ n }}</label>
+        {% endfor %}
+    </div>
+    <div class="level-scale"><span>ちょっと</span><span>とても強い</span></div>
+
+    {# 見本の泡:大きさを変えると、泡の大きさも変わる #}
+    <div class="level-preview">
+        <div class="level-preview-box" aria-hidden="true">
+            <span class="bubble blank level-preview-bubble" data-level-bubble
+                  style="width: {{ level_sizes[selected_level] }}px; height: {{ level_sizes[selected_level] }}px;"></span>
+        </div>
+        <p class="small">大きいほど、泡も大きくなります。同じ気持ちをまた置くと、1つの泡に合わさります。助言は、いちばん重い気持ちから選ばれます。</p>
+    </div>
+</fieldset>

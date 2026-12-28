@@ -31,6 +31,24 @@ OWNED_TABLES = ["entries", "resets", "advices", "teachings"]
 ORPHAN_TABLES = ["entries", "resets", "advices"]
 
 
+def add_column_if_missing(table, column, definition):
+    """テーブルに列がなければ、足す(12/28)。何回実行しても大丈夫(列があれば何もしない)。
+    definition:列の型と初めの値(例:"INTEGER NOT NULL DEFAULT 5")"""
+    columns = [c["name"] for c in inspect(db.engine).get_columns(table)]
+    if column not in columns:
+        db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {definition}"))
+        db.session.commit()
+
+
+def ensure_level_columns():
+    """気持ちの大きさのための列を足す(12/28)。
+    entries.level:気持ちの大きさ。前からあるきろくは、まん中の5にする
+    advices.mood / advices.weight:助言のときに、いちばん重かった気持ちとその重さ"""
+    add_column_if_missing("entries", "level", "INTEGER NOT NULL DEFAULT 5")
+    add_column_if_missing("advices", "mood", "VARCHAR(20) NOT NULL DEFAULT ''")
+    add_column_if_missing("advices", "weight", "INTEGER NOT NULL DEFAULT 0")
+
+
 def ensure_owner_columns():
     """気持ち・リセット・助言のテーブルに「誰のものか(user_id)」の列がなければ、足す(12/26)。
     何回実行しても大丈夫なように、列があるかを先に確かめる(サーバーでは起動のたびに実行されるため)"""
@@ -104,9 +122,9 @@ def add_user(username, password):
 # ===== 気持ち・リセット =====
 # 12/26 どの関数も user_id(ログインしている人の番号)を受け取り、その人のものだけを扱うようにした
 
-def add_entry(user_id, mood, note):
-    """気持ちを1つ保存する"""
-    db.session.add(Entry(user_id=user_id, mood=mood, note=note))
+def add_entry(user_id, mood, note, level):
+    """気持ちを1つ保存する(level:気持ちの大きさ 1〜10)"""
+    db.session.add(Entry(user_id=user_id, mood=mood, note=note, level=level))
     db.session.commit()
 
 
@@ -143,18 +161,28 @@ def get_entry(entry_id, user_id):
     return Entry.query.filter_by(id=entry_id, user_id=user_id).first_or_404()
 
 
-def update_entry(entry, mood, note):
+def update_entry(entry, mood, note, level):
     """気持ちを書きかえる。
     取り出したものの中身を変えて commit すれば保存される
     (JPAで、取り出したEntityの値を変えると保存されるのと同じ)"""
     entry.mood = mood
     entry.note = note
+    entry.level = level
     db.session.commit()
 
 
 def delete_entry(entry):
     """気持ちを削除する"""
     db.session.delete(entry)
+    db.session.commit()
+
+
+def delete_heart_mood(user_id, mood):
+    """こころのなかにある、その気持ちを全部消す(12/28)。
+    同じ気持ちは1つの泡にまとめて見せるので、泡の × を押したら、まとめた分を全部消す"""
+    for entry in get_heart_entries(user_id):
+        if entry.mood == mood:
+            db.session.delete(entry)
     db.session.commit()
 
 
@@ -233,9 +261,10 @@ def delete_teaching(teaching):
 
 # ===== 助言 =====
 
-def add_advice(user_id, teaching_id, mood_group):
-    """もらった助言を記録して、その記録を返す(画面の移動先の番号に使う)"""
-    advice = Advice(user_id=user_id, teaching_id=teaching_id, mood_group=mood_group)
+def add_advice(user_id, teaching_id, mood_group, mood="", weight=0):
+    """もらった助言を記録して、その記録を返す(画面の移動先の番号に使う)。
+    mood・weight:いちばん重かった気持ちと、その重さ(12/28 追加)"""
+    advice = Advice(user_id=user_id, teaching_id=teaching_id, mood_group=mood_group, mood=mood, weight=weight)
     db.session.add(advice)
     db.session.commit()
     return advice

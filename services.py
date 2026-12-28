@@ -1,9 +1,9 @@
 # アプリのルールをまとめたファイル(JavaのServiceと同じ役割)
 # データベースは使わず、「渡されたものから答えを出す」だけにしている
 # → 自動テストで確かめやすい
+import math
 import random
 import re
-from collections import Counter
 
 from moods import find_group, find_group_by_name, KINDS, MY_KINDS
 
@@ -40,60 +40,89 @@ def validate_registration(username, password, password_again, agreed, name_taken
 
 # ===== こころのなか =====
 
+# 気持ちの大きさ(12/28 追加)。1(ちょっと)〜10(とても強い)。選ばなかったときは、まん中の5
+LEVEL_MIN = 1
+LEVEL_MAX = 10
+DEFAULT_LEVEL = 5
+
+# 泡の大きさ(直径 px)。大きさの合計が増えるほど大きくなるが、増え方はだんだんゆるやかにして、上限で止める
+BUBBLE_BASE = 54      # 泡のいちばん小さい大きさの目安
+BUBBLE_GROW = 16      # 合計が増えたときの大きくなり方
+BUBBLE_MAX = 150      # これより大きくはしない
+
+
 def heart_size_class(count):
     """泡の数に合わせて、こころのなかのクラス名を返す。
-    泡が多いときは小さくして、はみ出して見えなくならないようにする"""
+    泡が多いときは、泡のすき間をせまくして、はみ出して見えなくならないようにする"""
     if count > 14:
-        return "heart-crowded"   # とても多い:いちばん小さく
+        return "heart-crowded"   # とても多い
     if count > 8:
-        return "heart-many"      # 多い:少し小さく
+        return "heart-many"      # 多い
     return ""                    # ふつう
 
 
+def merge_heart(entries):
+    """こころのなかの気持ち(古い順)を、同じ気持ちごとに1つにまとめる(12/28)。
+    entries:気持ちのリスト(それぞれ mood・level・id を持つ)
+    返すもの:まとめた気持ちのリスト。初めて置いた順。
+      それぞれ {"mood": 気持ち, "total": 大きさの合計, "count": 置いた回数, "entry_ids": 番号のリスト, "order": 初めて置いた順番}
+    例:不安3 → イライラ6 → 不安5 なら、[不安(合計8・2回), イライラ(合計6・1回)]"""
+    merged = {}
+    for order, entry in enumerate(entries):
+        if entry.mood not in merged:
+            merged[entry.mood] = {"mood": entry.mood, "total": 0, "count": 0, "entry_ids": [], "order": order}
+        item = merged[entry.mood]
+        item["total"] += entry.level
+        item["count"] += 1
+        item["entry_ids"].append(entry.id)
+    # 辞書は入れた順を覚えているので、そのままリストにすると「初めて置いた順」になる
+    return list(merged.values())
+
+
+def choose_heaviest(merged):
+    """まとめた気持ちの中から、いちばん重い(大きさの合計が大きい)気持ちを返す(12/28)。
+    同じ重さなら、初めに置いた方(心に先に浮かんだ方)。何もなければ None"""
+    if not merged:
+        return None
+    # max は、同じ値のときは先に出てきた方を返す。merged は初めて置いた順なので、初めに置いた方になる
+    return max(merged, key=lambda item: item["total"])
+
+
+def bubble_diameter(total, bubble_count):
+    """泡の直径(px)を返す(12/28)。
+    - 大きさの合計が増えるほど大きく。ただし √(ルート)を使って、増え方をゆるやかにする
+      (合計1 → 70px、8 → 99px、30 → 141px くらい)
+    - BUBBLE_MAX で止める
+    - 泡の数が多いときは、全体を少し小さくして、こころのなかに収める"""
+    size = min(BUBBLE_BASE + BUBBLE_GROW * math.sqrt(total), BUBBLE_MAX)
+    if bubble_count > 10:
+        size *= 0.62
+    elif bubble_count > 6:
+        size *= 0.8
+    return round(size)
+
+
+def bubble_font_size(diameter):
+    """泡の中の文字の大きさ(px)。泡が小さいときは文字も小さく(11〜16px)"""
+    return max(11, min(16, round(diameter / 6)))
+
+
+def heart_ratios(merged):
+    """「こころの中の気持ちの割合」のグラフに出すものを返す(12/28)。
+    重い順(同じ重さなら初めに置いた順)に、{"mood", "total", "percent"} のリスト。
+    percent は、全部の合計を100としたときの割合(整数)"""
+    grand_total = sum(item["total"] for item in merged)
+    if grand_total == 0:
+        return []
+    # sorted も、同じ値のときは元の順番(初めて置いた順)のままにしてくれる
+    rows = sorted(merged, key=lambda item: item["total"], reverse=True)
+    return [
+        {"mood": item["mood"], "total": item["total"], "percent": round(item["total"] * 100 / grand_total)}
+        for item in rows
+    ]
+
+
 # ===== 助言 =====
-
-def choose_group(moods):
-    """こころのなかの気持ちのリスト(古い順)から、いちばん多いグループの名前を返す。
-    同じ数のグループがあれば、いちばん新しい気持ちのグループにする。
-    気持ちが1つもなければ None を返す。"""
-    # 気持ち → グループの名前 に変える。一覧にない気持ちは数えない(エラーにしない)
-    group_names = []
-    for mood in moods:
-        group = find_group(mood)
-        if group is not None:
-            group_names.append(group["name"])
-
-    if not group_names:
-        return None
-
-    counts = Counter(group_names)
-    max_count = max(counts.values())
-
-    # 新しい気持ちから順に見て、いちばん多い数のグループが見つかったら、それに決める
-    for name in reversed(group_names):
-        if counts[name] == max_count:
-            return name
-
-
-def choose_mood(moods, group_name):
-    """こころのなかの気持ちのリスト(古い順)から、決まったグループの中で、いちばん多い気持ちを返す。
-    同じ数の気持ちがあれば、いちばん新しい気持ちにする(choose_group と同じルール)。
-    例:["悲しい", "悔しい", "寂しい", "悲しい"] と "悲しみ" → "悲しい"
-    そのグループの気持ちが1つもなければ None を返す。"""
-    group = find_group_by_name(group_name)
-    if group is None:
-        return None
-
-    in_group = [mood for mood in moods if mood in group["moods"]]
-    if not in_group:
-        return None
-
-    counts = Counter(in_group)
-    max_count = max(counts.values())
-    for mood in reversed(in_group):
-        if counts[mood] == max_count:
-            return mood
-
 
 def pick_teaching(group_teachings, all_teachings, mood=None, chooser=random.choice, exclude_id=None):
     """教えを1つ選んで返す。近いものから順に探す。
@@ -125,11 +154,14 @@ def pick_teaching(group_teachings, all_teachings, mood=None, chooser=random.choi
 
 # ===== 入力チェック =====
 
-def validate_entry(mood, note):
+def validate_entry(mood, note, level=DEFAULT_LEVEL):
     """気持ちの入力チェック。「置くとき」と「編集するとき」の両方で使う。
-    問題があればメッセージを、なければ None を返す"""
+    問題があればメッセージを、なければ None を返す。
+    level:気持ちの大きさ(12/28 追加)。1〜10の整数でなければエラー"""
     if find_group(mood) is None:
         return "気持ちをひとつ選んでください。"
+    if not isinstance(level, int) or not LEVEL_MIN <= level <= LEVEL_MAX:
+        return f"大きさは{LEVEL_MIN}〜{LEVEL_MAX}から選んでください。"
     if len(note) > 200:
         return "ひとことは200文字までにしてください。"
     return None
@@ -204,6 +236,7 @@ def build_daily_records(entries, resets, advices):
             "id": entry.id,
             "mood": entry.mood,
             "note": entry.note,
+            "level": entry.level,   # 気持ちの大きさ(12/28)
             "group_key": group["key"] if group else "",
         })
     for reset in resets:
@@ -214,6 +247,8 @@ def build_daily_records(entries, resets, advices):
             "kind": "advice",
             "at": advice.created_at,
             "mood_group": advice.mood_group,
+            "mood": advice.mood,       # いちばん重かった気持ち(12/28。それより前の助言は空)
+            "weight": advice.weight,   # その重さ
             "teaching_name": teaching.name if teaching else "(削除した教え)",
             "teaching_reading": teaching.reading if teaching else "",
             "message": teaching.message if teaching else "",

@@ -72,6 +72,7 @@ with app.app_context(), startup_lock():
     db.create_all()               # テーブルがなければ作る
     repo.ensure_teaching_columns()  # 前から使っているデータベースに「読みがな」「合う気持ち」の列を足す
     repo.ensure_owner_columns()     # 気持ち・リセット・助言に「誰のものか」の列を足す(12/26)
+    repo.ensure_level_columns()     # 気持ちの大きさ・いちばん重かった気持ちの列を足す(12/28)
     repo.give_orphans_to_first_user()  # 持ち主のない古いデータを、最初のアカウントのものにする(12/26)
     repo.rename_old_moods()         # 名前を変えた気持ち(こわい→怖い など)を書きかえる(12/28)
     # 教えを原本(seed.py)に合わせる。サーバーでは python seed.py を打てないので、起動のたびに自動でする
@@ -174,14 +175,31 @@ def privacy():
 
 # ===== こころのなか =====
 
-def render_index(error=None, selected_mood=""):
+def render_index(error=None, selected_mood="", selected_level=services.DEFAULT_LEVEL):
     """こころのなか の画面を表示する"""
+    # 一覧にない気持ち(あとで一覧から消した気持ちなど)は、泡にしない
+    entries = [e for e in repo.get_heart_entries(current_user.id) if find_group(e.mood)]
+    notes = {}   # 気持ちごとの「ひとこと」(泡にカーソルを合わせたときに出す)
+    for e in entries:
+        if e.note:
+            notes.setdefault(e.mood, []).append(e.note)
+
+    # 12/28 同じ気持ちは1つの泡にまとめ、大きさの合計で泡の大きさを決める
+    merged = services.merge_heart(entries)
     bubbles = []
-    for entry in repo.get_heart_entries(current_user.id):
-        group = find_group(entry.mood)
-        if group is None:
-            continue   # 一覧にない気持ち(あとで一覧から消した気持ちなど)は、泡にしない
-        bubbles.append({"id": entry.id, "mood": entry.mood, "note": entry.note, "group_key": group["key"]})
+    for item in merged:
+        diameter = services.bubble_diameter(item["total"], len(merged))
+        bubbles.append({
+            "mood": item["mood"],
+            "total": item["total"],
+            "count": item["count"],
+            "note": " / ".join(notes.get(item["mood"], [])),
+            "group_key": find_group(item["mood"])["key"],
+            "diameter": diameter,
+            "font_size": services.bubble_font_size(diameter),
+        })
+    # グラフ「こころの中の気持ちの割合」。色はその気持ちの大分類の色にするので、大分類の key もつける
+    ratios = [dict(row, group_key=find_group(row["mood"])["key"]) for row in services.heart_ratios(merged)]
 
     return render_template(
         "index.html",
@@ -189,10 +207,19 @@ def render_index(error=None, selected_mood=""):
         today=services.format_date_jp(now_jst().date()),
         mood_groups=MOOD_GROUPS,
         bubbles=bubbles,
-        heart_class=services.heart_size_class(len(bubbles)),   # 泡が多いときは小さくする
+        ratios=ratios,
+        heart_class=services.heart_size_class(len(bubbles)),   # 泡が多いときは、すき間をせまくする
         error=error,
-        selected_mood=selected_mood,   # エラーのとき、選んでいた気持ちを選んだままにする(12/28)
+        selected_mood=selected_mood,     # エラーのとき、選んでいた気持ちを選んだままにする
+        selected_level=selected_level,   # エラーのとき、選んでいた大きさを選んだままにする
+        levels=range(services.LEVEL_MIN, services.LEVEL_MAX + 1),
+        level_sizes=level_preview_sizes(),
     )
+
+
+def level_preview_sizes():
+    """大きさの見本の泡の直径(大きさ → px)。画面の見本と、JavaScript で大きさを変えるときに使う"""
+    return {n: services.bubble_diameter(n, 1) for n in range(services.LEVEL_MIN, services.LEVEL_MAX + 1)}
 
 
 @app.route("/")
@@ -200,16 +227,30 @@ def index():
     return render_index()
 
 
+def read_level():
+    """送られてきた「気持ちの大きさ」を整数で返す。数字でなければ None(入力チェックでエラーにする)"""
+    return request.form.get("level", type=int)
+
+
 @app.route("/entries", methods=["POST"])
 def add_entry():
     mood = request.form.get("mood", "")
     note = request.form.get("note", "").strip()
+    level = read_level()
 
-    error = services.validate_entry(mood, note)
+    error = services.validate_entry(mood, note, level)
     if error:
-        return render_index(error=error, selected_mood=mood)
+        return render_index(error=error, selected_mood=mood, selected_level=level or services.DEFAULT_LEVEL)
 
-    repo.add_entry(current_user.id, mood, note)
+    repo.add_entry(current_user.id, mood, note, level)
+    return redirect(url_for("index"))
+
+
+@app.route("/heart/delete", methods=["POST"])
+def delete_heart_mood():
+    """泡の × から、その気持ちを、こころのなかから全部消す(12/28)。
+    同じ気持ちは1つの泡にまとめているので、まとめた分を全部消す"""
+    repo.delete_heart_mood(current_user.id, request.form.get("mood", ""))
     return redirect(url_for("index"))
 
 
@@ -231,13 +272,12 @@ def advice():
     if not entries:
         return render_index(error="まず、今の気持ちを置いてみよう。")
 
-    moods = [entry.mood for entry in entries]
-    group_name = services.choose_group(moods)
-    if group_name is None:
+    # 12/28 同じ気持ちの大きさを足して、いちばん重い気持ちに合う教えを出す(同じ重さなら、初めに置いた方)
+    heaviest = services.choose_heaviest(services.merge_heart([e for e in entries if find_group(e.mood)]))
+    if heaviest is None:
         return render_index(error="まず、今の気持ちを置いてみよう。")
-
-    # グループの中で、いちばん多い気持ち(例:悲しみのグループの中の「悲しい」)
-    mood = services.choose_mood(moods, group_name)
+    mood = heaviest["mood"]
+    group_name = find_group(mood)["name"]
 
     # 「ほかの教えも見る」から来たときは、今表示している教えの番号が送られてくる
     exclude_id = request.form.get("exclude_id", type=int)
@@ -252,7 +292,7 @@ def advice():
     if teaching is None:
         return render_index(error="教えがまだ登録されていません。")
 
-    new_advice = repo.add_advice(current_user.id, teaching.id, group_name)
+    new_advice = repo.add_advice(current_user.id, teaching.id, group_name, mood, heaviest["total"])
     return redirect(url_for("show_advice", advice_id=new_advice.id))
 
 
@@ -295,20 +335,24 @@ def edit_entry(entry_id):
         form = {
             "mood": request.form.get("mood", ""),
             "note": request.form.get("note", "").strip(),
+            "level": read_level(),
         }
-        error = services.validate_entry(form["mood"], form["note"])
+        error = services.validate_entry(form["mood"], form["note"], form["level"])
         if error:
-            return render_template(
-                "entry_edit.html", active="records",
-                entry=entry, form=form, mood_groups=MOOD_GROUPS, error=error,
-            )
-        repo.update_entry(entry, form["mood"], form["note"])
+            return render_entry_edit(entry, form, error)
+        repo.update_entry(entry, form["mood"], form["note"], form["level"])
         return redirect(url_for("records"))
 
-    form = {"mood": entry.mood, "note": entry.note}
+    return render_entry_edit(entry, {"mood": entry.mood, "note": entry.note, "level": entry.level})
+
+
+def render_entry_edit(entry, form, error=None):
+    """気持ちの編集画面を表示する"""
     return render_template(
         "entry_edit.html", active="records",
-        entry=entry, form=form, mood_groups=MOOD_GROUPS, error=None,
+        entry=entry, form=form, mood_groups=MOOD_GROUPS, error=error,
+        levels=range(services.LEVEL_MIN, services.LEVEL_MAX + 1),
+        level_sizes=level_preview_sizes(),
     )
 
 
